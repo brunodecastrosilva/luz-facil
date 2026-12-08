@@ -221,7 +221,7 @@ button.selo { min-height: 36px; }
 .selo svg { width: 16px; height: 16px; }
 #meta { margin-top: 12px; display: grid; justify-items: center; gap: 4px; }
 .meta-nova { background: none; border: 0; min-height: 44px; padding: 0 12px; color: var(--apagado); font-size: 14px; font-weight: 600; text-decoration: underline; text-decoration-color: var(--linha-2); text-underline-offset: 4px; }
-.meta { width: min(100%, 320px); min-height: 52px; padding: 10px 14px; border-radius: var(--r-md); background: var(--sup); border: 1px solid var(--linha); display: grid; gap: 8px; text-align: left; }
+.meta { width: min(calc(100% - 28px), 320px); min-height: 52px; padding: 10px 14px; border-radius: var(--r-md); background: var(--sup); border: 1px solid var(--linha); display: grid; gap: 8px; text-align: left; }
 .meta-l { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; color: var(--apagado); font-variant-numeric: tabular-nums; }
 .meta-l b { color: var(--tinta); }
 .meta .trilho { margin: 0; height: 8px; }
@@ -457,7 +457,7 @@ dialog .aviso { bottom: 96px; }
   .casa-2 .palco .cabo { display: none; }
   .casa-2 .cabo-d { display: block; height: 5px; background-image: repeating-linear-gradient(90deg, var(--fio) 0 8px, transparent 8px 26px); background-size: 26px 100%; animation: corre-h 1.100s linear infinite; z-index: 1; }
   .casa-2 .fios::before { top: 34px; }
-  .estreita { max-width: 620px; }
+  .estreita { max-width: 620px; margin-inline: auto; }
   .aviso { bottom: 28px; }
   .barra-fixa { bottom: 20px; }
 }
