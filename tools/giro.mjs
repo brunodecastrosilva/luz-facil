@@ -17,7 +17,7 @@ await p.goto(s.url); await foto('vazio');
 await p.click('[data-acao=montar]'); await foto('montar');
 await p.click('dialog [data-ok]'); await foto('casa', 1800);
 await p.click('.ap >> nth=0'); await foto('editar');
-await p.locator('#f-min').fill('8'); await p.locator('.j-corpo').evaluate(e => e.scrollTo(0, 250)); await foto('editar-rolado');
+await p.click('[data-minb="-1"]'); await p.locator('.j-corpo').evaluate(e => e.scrollTo(0, 250)); await foto('editar-rolado');
 await p.click('dialog [data-ok]'); await foto('casa-depois', 1500);
 await p.click('[data-acao=ordem][data-v=comodo]'); await p.evaluate(() => scrollTo(0, 500)); await foto('casa-comodo');
 await p.click('.nav-mais'); await foto('catalogo');

@@ -1,5 +1,10 @@
 # O que mudou
 
+## 0.2.0 · 08/12/2026
+
+- **Meta da conta:** diga quanto quer pagar por mês e veja, na Casa, se a casa cabe na meta; quando passa, um toque leva às ideias do Simular. A meta também aparece na projeção das Leituras.
+- Chuveiro mostra primeiro os banhos e depois a potência; o campo "Total a pagar" não corta mais o valor; a leitura de hoje aparece como "Hoje".
+
 ## 0.1.0 · 08/12/2026
 
 Primeira versão.
@@ -9,4 +14,7 @@ Primeira versão.
 - **Minha conta de luz:** o preço do kWh sai da sua conta (total, consumo e iluminação pública), com bandeira e mínimo da ligação.
 - **Leituras:** com duas leituras do relógio, o app diz para onde a conta caminha e compara com a lista de aparelhos.
 - **Simular:** ideias calculadas para a sua casa e testes do seu jeito, com a economia por mês e por ano; a casa só muda quando você aplica.
+- **Ao vivo:** ligue os aparelhos como se fossem interruptores e veja os watts, o custo por hora, a corrente e o disco na velocidade real.
+- **Chuveiro em banhos:** banhos por dia e minutos por banho, em vez de um tempo solto.
+- **Compartilhar:** o resumo da casa sai em imagem ou em texto.
 - **Seus dados:** tudo fica no aparelho; cópia de segurança em arquivo, restaurar e apagar tudo. Tema claro, escuro ou automático.

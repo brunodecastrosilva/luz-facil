@@ -2,7 +2,7 @@
 import * as C from './conta.js';
 import { CATALOGO, COMECO, COMODOS, icone } from './dados.js';
 
-export const VERSAO = '0.1.0';
+export const VERSAO = '0.2.0';
 const CHAVE = 'luzfacil.dados';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -12,7 +12,7 @@ const { reais, numero, minutos } = C;
 
 /* ---------- estado ---------- */
 const PADRAO = () => ({
-  v: 1, aparelhos: [], leituras: [],
+  v: 1, aparelhos: [], leituras: [], meta: 0,
   tarifa: { preco: C.PRECO_PADRAO, propria: false, bandeira: 'verde', ligacao: 'mono', cip: 0, ciclo: 30 },
   sim: { on: {}, proprias: [] },
   pref: { tema: 'auto', periodo: 'mes', anim: true, ordem: 'gasto', simAba: 'mudar', tensao: 220 },
@@ -194,7 +194,7 @@ function detalhe(a) {
 function detalheSem(a, q) {
   if (a.modo === 'mensal') return `${q}${numero(a.kwhMes, a.kwhMes % 1 ? 1 : 0)} kWh por mês (etiqueta)`;
   const d = a.dias < 7 ? ` · ${a.dias} ${a.dias === 1 ? 'dia' : 'dias'}/sem` : '';
-  if (banhosDe(a)) return `${q}${numero(a.w)} W · ${a.banhos} ${a.banhos === 1 ? 'banho' : 'banhos'} de ${a.minBanho} min${d}`;
+  if (banhosDe(a)) return `${q}${a.banhos} ${a.banhos === 1 ? 'banho' : 'banhos'} de ${a.minBanho} min${d} · ${numero(a.w)} W`;
   return `${q}${numero(a.w)} W · ${minutos(a.min)}${a.dias < 7 ? '' : '/dia'}${d}`;
 }
 function linhaAp(l, max, i) {
@@ -261,6 +261,7 @@ function telaCasa() {
 </div>
         <button type="button" class="selo ${S.tarifa.propria ? '' : 'chama'}" data-acao="tarifa">${seloTarifa(r.preco)}</button>
         ${notas.join('')}
+        <div id="meta">${metaHTML(r.conta.total)}</div>
       </div></section>
     <section aria-label="Aparelhos">
       <div class="secao" id="cab-lista"><span>Para onde vai</span>
@@ -321,7 +322,48 @@ function atualizarCasa() {
   const selo = $('[data-acao="tarifa"]');
   selo.textContent = seloTarifa(r.preco);
   selo.classList.toggle('chama', !S.tarifa.propria);
+  $('#meta').innerHTML = metaHTML(r.conta.total); aplicarCss($('#meta'));
   setTimeout(() => recemChegados.clear(), 1500);
+}
+
+/* ---------- meta da conta: um teto por mês, sempre comparado com a conta do mês ---------- */
+function metaHTML(total) {
+  const m = S.meta;
+  if (!(m > 0)) return `<button type="button" class="meta-nova" data-acao="meta">Definir uma meta para a conta</button>`;
+  const sobra = m - total, p = Math.min(100, total / m * 100);
+  return `<button type="button" class="meta ${sobra < -0.005 ? 'passou' : 'cabe'}" data-acao="meta" aria-label="Meta de ${reais(m)} por mês: ${sobra < -0.005 ? `a conta passa ${reais(-sobra)}` : `sobram ${reais(sobra)}`}. Mudar a meta">
+      <span class="meta-l"><b>Meta de ${reais(m)}</b><span>${sobra < -0.005 ? `passa ${reais(-sobra)}` : `sobram ${reais(sobra)}`}</span></span>
+      <span class="trilho"><i data-css="--p:${p.toFixed(1)}%"></i></span></button>
+    ${sobra < -0.005 ? `<a class="meta-dica" href="#simular">Ver ideias para caber na meta</a>` : ''}`;
+}
+function metaFrase(total, oQue) {
+  const m = S.meta; if (!(m > 0)) return '';
+  const sobra = m - total;
+  return `<p class="meta-frase ${sobra < -0.005 ? 'passou' : 'cabe'}">${sobra < -0.005 ? `${oQue} passa ${reais(-sobra)} da meta de ${reais(m)}.` : `${oQue} cabe na meta de ${reais(m)}${sobra >= 0.005 ? `, com ${reais(sobra)} de folga` : ''}.`}</p>`;
+}
+function abrirMeta() {
+  const atual = C.resumo(S.aparelhos, S.tarifa).conta.total;
+  const arred = v => Math.max(5, Math.round(v / 5) * 5);
+  const sug = [...new Set([.9, .8, .7].map(f => arred(atual * f)))].filter(v => v < atual);
+  janela({
+    titulo: 'Meta da conta',
+    sub: 'Quanto você quer pagar por mês, no máximo.',
+    corpo: `<label class="campo"><span>Meta por mês</span><span class="com-unidade com-prefixo"><i>R$</i><input class="entrada" id="m-valor" inputmode="decimal" value="${S.meta > 0 ? numero(S.meta, 2) : ''}" placeholder="0,00" autocomplete="off"></span>
+        <small>Hoje a casa gasta ${reais(atual)} por mês.</small></label>
+      ${sug.length ? `<div class="bloco"><span class="rotulo" id="r-sug">Atalhos</span><div class="sugestoes" role="group" aria-labelledby="r-sug">${sug.map(v => `<button type="button" class="selo" data-sug="${v}">${reais(v)}<small>${reais(atual - v)} a menos</small></button>`).join('')}</div></div>` : ''}
+      <p class="ajuda">A meta aparece na Casa, no Simular e na projeção das Leituras.</p>`,
+    pe: `${S.meta > 0 ? `<button type="button" class="btn" data-tirar>Tirar a meta</button>` : ''}<button type="button" class="btn cheio" data-ok>Salvar</button>`,
+    aoMontar: (d, fechar) => {
+      const fim = () => { salvar(); fechar(); desenhar({ entrada: false }); };
+      d.addEventListener('click', e => { const b = e.target.closest('[data-sug]'); if (b) { $('#m-valor', d).value = numero(+b.dataset.sug, 2); $('#m-valor', d).removeAttribute('aria-invalid'); } });
+      $('[data-ok]', d).onclick = () => {
+        const v = C.lerNumero($('#m-valor', d).value);
+        if (!(v > 0) || v > 99999) { $('#m-valor', d).setAttribute('aria-invalid', 'true'); $('#m-valor', d).focus(); return avisar('Escreva a meta em reais, como 180,00.'); }
+        S.meta = Math.round(v * 100) / 100; fim();
+      };
+      const t = $('[data-tirar]', d); if (t) t.onclick = () => { S.meta = 0; fim(); };
+    },
+  });
 }
 
 /* ---------- catálogo e primeiro uso ---------- */
@@ -441,7 +483,7 @@ function editarAparelho(orig, { novo = false, sim = false } = {}) {
         $('#o-min', d).textContent = minutos(a.min);
         const r = $('#f-min', d); r.style.setProperty('--pos', (r.value / r.max * 100) + '%');
         r.setAttribute('aria-valuetext', minutos(a.min));
-        const f = $('#f-fator', d); f.style.setProperty('--pos', ((f.value - 30) / 70 * 100) + '%'); $('#o-fator', d).textContent = f.value + '% do tempo';
+        const f = $('#f-fator', d); f.style.setProperty('--pos', ((f.value - 30) / 70 * 100) + '%'); $('#o-fator', d).textContent = f.value + '%';
         $('#o-qtd', d).textContent = a.qtd;
         if (a.tipo === 'chuveiro') { $('#o-banhos', d).textContent = a.banhos; $('#o-minb', d).textContent = a.minBanho; $('#o-banho-total', d).textContent = `São ${minutos(a.min)} de chuveiro ligado por dia, somando a casa toda.`; }
         girar(fenda, w);
@@ -556,7 +598,7 @@ function telaLeituras() {
   const linhas = ord.map((l, i) => {
     const ant = ord[i + 1]; let dif = '';
     if (ant) { const dd = C.diasEntre(ant.data, l.data), k = C.diferenca(ant.kwh, l.kwh); dif = `<strong>+${numero(k)}</strong> kWh${dd > 0 ? ` em ${dd} ${dd === 1 ? 'dia' : 'dias'}` : ''}`; }
-    return `<li><button type="button" class="li" data-acao="leitura" data-id="${l.id}"><span class="li-ic">${IC.relogio}</span><b>${numero(l.kwh)}${l.conta ? '<span class="etq">da conta</span>' : ''}</b><span class="dir">${dif}${IC.seta}</span><small>${C.dataLonga(l.data)}${l.data === hoje ? ' · hoje' : ''}</small></button></li>`;
+    return `<li><button type="button" class="li" data-acao="leitura" data-id="${l.id}"><span class="li-ic">${IC.relogio}</span><b>${numero(l.kwh)}${l.conta ? '<span class="etq">da conta</span>' : ''}</b><span class="dir">${dif}${IC.seta}</span><small>${l.data === hoje ? 'Hoje' : C.dataLonga(l.data)}</small></button></li>`;
   }).join('');
   let topo;
   if (!ac.pronto) {
@@ -569,7 +611,7 @@ function telaLeituras() {
         <div class="par-l"><span>Aparelhos</span><span class="b"><i data-css="--p:${(casa / max * 100).toFixed(1)}%"></i></span><b>${numero(casa)} kWh</b></div></div>
         <p class="ajuda">${Math.abs(falta) < Math.max(5, ac.projecao * .08) ? 'As duas contas batem: a lista de aparelhos explica bem o consumo da casa.' : falta > 0 ? `Há ${numero(falta)} kWh por mês que a lista ainda não explica. Pode ser um aparelho que não entrou ou um uso maior do que o estimado.` : `A lista soma ${numero(-falta)} kWh a mais que o relógio. Vale rever o tempo de uso dos aparelhos que mais pesam.`}</p></div>` : '';
     topo = `<div class="cartao destaque"><h2>A conta caminha para</h2>
-        <div class="num-g">${valorHTML(ac.conta.total)}</div>
+        <div class="num-g">${valorHTML(ac.conta.total)}</div>${metaFrase(ac.conta.total, 'A projeção')}
         <p>${numero(ac.projecao)} kWh até ${C.dataLonga(ac.fim)}${ac.faltam ? `, daqui a ${ac.faltam} ${ac.faltam === 1 ? 'dia' : 'dias'}` : ''}.</p>
         <div class="trilho" role="img" aria-label="${ac.dias} de ${ac.ciclo} dias do mês da conta"><i data-css="--p:${(ac.andou * 100).toFixed(1)}%"></i></div>
         <div class="trilho-leg"><span>${C.dataCurta(ac.inicio.data)}</span><span>dia ${Math.min(ac.dias, ac.ciclo)} de ${ac.ciclo}</span><span>${C.dataCurta(ac.fim)}</span></div>
@@ -699,7 +741,8 @@ function placarHTML(s) {
   return `<div class="duelo"><div class="lado"><span>Hoje</span><b>${reais(s.c0.total)}</b></div>${IC.vai}<div class="lado novo"><span>Com as mudanças</span><b id="sim-novo" data-v="${s.c1.total}">${reais(s.c1.total)}</b></div></div>
     <div class="fendas" aria-hidden="true"><div class="fenda-l"><span>Hoje</span><div class="med-fenda" id="fenda-0"><div class="med-disco"><i class="med-marca"></i></div></div></div>
     <div class="fenda-l"><span>Depois</span><div class="med-fenda" id="fenda-1"><div class="med-disco"><i class="med-marca"></i></div></div></div></div>
-    ${Math.abs(eco) > 0.005 ? `<div class="economia" role="status"><b>${eco > 0 ? 'Economia de' : 'Aumento de'} ${reais(Math.abs(eco))} por mês</b><span>${reais(Math.abs(eco) * 12)} em um ano</span></div>` : `<p class="ajuda">Ligue uma das mudanças abaixo. O disco de baixo mostra o relógio depois dela.</p>`}`;
+    ${Math.abs(eco) > 0.005 ? `<div class="economia" role="status"><b>${eco > 0 ? 'Economia de' : 'Aumento de'} ${reais(Math.abs(eco))} por mês</b><span>${reais(Math.abs(eco) * 12)} em um ano</span></div>` : `<p class="ajuda">Ligue uma das mudanças abaixo. O disco de baixo mostra o relógio depois dela.</p>`}
+    ${s.c0.total > S.meta ? metaFrase(s.c1.total, Math.abs(eco) > 0.005 ? 'Com as mudanças, a conta ainda' : 'Hoje a conta').replace('ainda cabe', 'cabe') : ''}`;
 }
 function girarSim() {
   if (!$('#fenda-0')) return;
@@ -857,6 +900,7 @@ async function restaurar(arq) {
     const limpo = PADRAO(), d = j.dados;
     limpo.aparelhos = d.aparelhos.filter(a => a && typeof a.nome === 'string').map(a => ({ id: String(a.id || novoId()), base: String(a.base || ''), nome: a.nome.slice(0, 40), tipo: String(a.tipo || 'tomada'), comodo: COMODOS.includes(a.comodo) ? a.comodo : 'Sala', w: +a.w || 0, min: +a.min || 0, dias: Math.min(7, Math.max(1, +a.dias || 7)), qtd: Math.min(99, Math.max(1, +a.qtd || 1)), modo: a.modo === 'mensal' ? 'mensal' : 'tempo', fator: Math.min(1, Math.max(.3, +a.fator || 1)), kwhMes: +a.kwhMes || 0, ...(a.banhos > 0 && a.minBanho > 0 ? { banhos: Math.min(20, Math.round(+a.banhos)), minBanho: Math.min(60, Math.round(+a.minBanho)) } : {}) }));
     limpo.leituras = (d.leituras || []).filter(l => l && /^\d{4}-\d\d-\d\d$/.test(l.data) && Number.isFinite(+l.kwh)).map(l => ({ id: String(l.id || novoId()), data: l.data, kwh: Math.round(+l.kwh), conta: !!l.conta }));
+    limpo.meta = +d.meta > 0 && +d.meta < 100000 ? Math.round(+d.meta * 100) / 100 : 0;
     const t = d.tarifa || {};
     limpo.tarifa = { preco: +t.preco > 0 && +t.preco < 10 ? +t.preco : C.PRECO_PADRAO, propria: !!t.propria, bandeira: C.BANDEIRAS[t.bandeira] ? t.bandeira : 'verde', ligacao: C.LIGACOES[t.ligacao] ? t.ligacao : 'mono', cip: Math.max(0, +t.cip || 0), ciclo: +t.ciclo >= 15 && +t.ciclo <= 45 ? Math.round(+t.ciclo) : 30 };
     limpo.pref = { ...limpo.pref, ...(d.pref && typeof d.pref === 'object' ? { tema: ['auto', 'claro', 'escuro'].includes(d.pref.tema) ? d.pref.tema : 'auto', anim: d.pref.anim !== false, periodo: PERIODOS[d.pref.periodo] ? d.pref.periodo : 'mes', ordem: d.pref.ordem === 'comodo' ? 'comodo' : 'gasto' } : {}) };
@@ -919,6 +963,7 @@ document.addEventListener('click', e => {
     }
     case 'ordem': S.pref.ordem = v; $$('[data-acao="ordem"]').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === v)); atualizarCasa(); break;
     case 'tarifa': abrirTarifa(); break;
+    case 'meta': abrirMeta(); break;
     case 'ir-comodo': { const g = $$('.grupo').find(x => x.dataset.comodo === v); if (g) { g.scrollIntoView({ behavior: semMovimento() ? 'auto' : 'smooth', block: 'start' }); g.classList.remove('pisca'); void g.offsetWidth; g.classList.add('pisca'); } break; }
     case 'leitura': abrirLeitura(b.dataset.id, !!b.dataset.conta); break;
     case 'ideia': {

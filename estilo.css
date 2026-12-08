@@ -134,6 +134,7 @@ main { max-width: 560px; margin: 0 auto; padding: 8px 16px 0; outline: none; }
 .com-unidade .entrada { padding-right: 64px; font-variant-numeric: tabular-nums; }
 .com-unidade b { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--apagado); font-weight: 600; pointer-events: none; }
 .com-prefixo .entrada { padding-left: 46px; }
+.com-prefixo:not(:has(b)) .entrada { padding-right: 12px; }
 .com-prefixo i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--apagado); font-style: normal; font-weight: 600; pointer-events: none; }
 .erro { color: var(--perigo); font-size: 14px; margin-top: 6px; font-weight: 600; }
 .dois { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -218,6 +219,24 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius
 button.selo { min-height: 36px; }
 .selo.chama { border-color: var(--fio); color: var(--tinta); background: var(--barra-tom); }
 .selo svg { width: 16px; height: 16px; }
+#meta { margin-top: 12px; display: grid; justify-items: center; gap: 4px; }
+.meta-nova { background: none; border: 0; min-height: 44px; padding: 0 12px; color: var(--apagado); font-size: 14px; font-weight: 600; text-decoration: underline; text-decoration-color: var(--linha-2); text-underline-offset: 4px; }
+.meta { width: min(100%, 320px); min-height: 52px; padding: 10px 14px; border-radius: var(--r-md); background: var(--sup); border: 1px solid var(--linha); display: grid; gap: 8px; text-align: left; }
+.meta-l { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; color: var(--apagado); font-variant-numeric: tabular-nums; }
+.meta-l b { color: var(--tinta); }
+.meta .trilho { margin: 0; height: 8px; }
+.meta.cabe .meta-l span { color: var(--menta); font-weight: 700; }
+.meta.cabe .trilho i { background: var(--menta); }
+.meta.passou { border-color: var(--perigo); }
+.meta.passou .meta-l span { color: var(--perigo); font-weight: 700; }
+.meta.passou .trilho i { background: var(--perigo); }
+.meta-dica { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; color: var(--tinta); font-size: 14px; font-weight: 600; text-underline-offset: 4px; }
+.meta-frase { margin-top: 10px; font-size: 14.500px; font-weight: 700; }
+.meta-frase.cabe { color: var(--menta); }
+.meta-frase.passou { color: var(--perigo); }
+.sugestoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.sugestoes .selo { min-height: 44px; padding: 0 14px; font-size: 15px; gap: 8px; }
+.sugestoes .selo small { color: var(--apagado); font-weight: 400; font-size: 13px; }
 .nota { background: var(--sup); border: 1px solid var(--linha); border-radius: var(--r-md); padding: 12px 14px; color: var(--apagado); font-size: 14px; margin-top: 12px; text-align: left; }
 .nota b { color: var(--tinta); }
 .miudo { color: var(--apagado); font-size: 13.500px; margin-top: 8px; }

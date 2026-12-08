@@ -113,6 +113,27 @@ test('minha conta de luz: o preço sai da conta e vale na casa', async () => {
   semErros(p); await p.context().close();
 });
 
+test('meta da conta: mostra se a casa cabe e leva às ideias quando passa', async () => {
+  const p = await abrir({ dados: CASA });
+  await p.click('[data-acao=meta]');
+  await p.fill('#m-valor', '100');
+  await p.click('dialog [data-ok]');
+  assert.match(await texto(p, '.meta.passou'), /Meta de R\$\s100,00[\s\S]*passa R\$\s29,00/);
+  assert.equal((await dados(p)).meta, 100);
+  await p.click('.meta-dica');
+  assert.match(await texto(p, '.meta-frase.passou'), /Hoje a conta passa R\$\s29,00 da meta/);
+  await p.goto(srv.url + '#casa');
+  await p.click('[data-acao=meta]');
+  await p.fill('#m-valor', '150');
+  await p.click('dialog [data-ok]');
+  assert.match(await texto(p, '.meta.cabe'), /sobram R\$\s21,00/);
+  await p.click('[data-acao=meta]');
+  await p.click('dialog [data-tirar]');
+  assert.equal((await dados(p)).meta, 0);
+  assert.equal(await p.locator('.meta-nova').count(), 1);
+  semErros(p);
+});
+
 test('leituras: com duas leituras o app diz para onde a conta caminha', async () => {
   const p = await abrir({ dados: CASA, hash: '#leituras' });
   assert.match(await texto(p, '#tela'), /Duas leituras bastam/i);
