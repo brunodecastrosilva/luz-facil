@@ -1,5 +1,11 @@
 # O que mudou
 
+## 0.2.1 · 08/12/2026
+
+- O chuveiro mostra quanto custa cada banho e cada minuto a mais.
+- Testar a geladeira no Simular agora compara só os kWh da etiqueta (antes o resumo do teste saía com campos vazios).
+- Ao trocar de tela, não aparece mais um contorno em volta da tela inteira.
+
 ## 0.2.0 · 08/12/2026
 
 - **Meta da conta:** diga quanto quer pagar por mês e veja, na Casa, se a casa cabe na meta; quando passa, um toque leva às ideias do Simular. A meta também aparece na projeção das Leituras.

@@ -180,6 +180,18 @@ test('simular do seu jeito: o teste fica guardado sem mexer na casa', async () =
   semErros(p); await p.context().close();
 });
 
+test('testar a geladeira compara só os kWh da etiqueta', async () => {
+  const p = await abrir({ dados: CASA, hash: '#simular' });
+  await p.click('[data-acao=testar]'); await p.click('dialog .li[data-id=g]');
+  await p.waitForSelector('#f-kwh'); await p.fill('#f-kwh', '30'); await p.click('dialog [data-ok]');
+  await p.waitForSelector('dialog', { state: 'detached' });
+  const t = await texto(p, '#tela');
+  assert.match(t, /45 → 30 kWh por mês/);
+  assert.doesNotMatch(t, /undefined|NaN|dias por semana/);
+  assert.match(await texto(p, '.economia'), /15,00 por mês/);
+  semErros(p); await p.context().close();
+});
+
 test('cópia de segurança: baixa, apaga tudo e restaura igual', async () => {
   const p = await abrir({ dados: CASA, hash: '#mais' });
   const [baixado] = await Promise.all([p.waitForEvent('download'), p.click('[data-acao=baixar]')]);

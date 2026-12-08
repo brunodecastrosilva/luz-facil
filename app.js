@@ -2,7 +2,7 @@
 import * as C from './conta.js';
 import { CATALOGO, COMECO, COMODOS, icone } from './dados.js';
 
-export const VERSAO = '0.2.0';
+export const VERSAO = '0.2.1';
 const CHAVE = 'luzfacil.dados';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -479,7 +479,7 @@ function editarAparelho(orig, { novo = false, sim = false } = {}) {
         const volta = C.segundosPorVolta(w);
         $('#v-volta', d).textContent = w > 0 ? `uma volta do disco a cada ${volta < 10 ? numero(volta, 1) : numero(volta)} s` : 'disco parado';
         const hora = w / 1000 * preco;
-        $('#v-hora', d).textContent = mensal() || !(hora > 0) ? '' : hora >= 1.2 ? `Cada minuto ligado custa ${reais(hora / 60)}; uma hora, ${reais(hora)}.` : `Cada hora ligado custa ${reais(hora)}.`;
+        $('#v-hora', d).textContent = mensal() || !(hora > 0) ? '' : a.tipo === 'chuveiro' && a.minBanho > 0 ? `Cada banho de ${a.minBanho} min custa ${reais(hora / 60 * a.minBanho)}; cada minuto a mais, ${reais(hora / 60)}.` : hora >= 1.2 ? `Cada minuto ligado custa ${reais(hora / 60)}; uma hora, ${reais(hora)}.` : `Cada hora ligado custa ${reais(hora)}.`;
         $('#o-min', d).textContent = minutos(a.min);
         const r = $('#f-min', d); r.style.setProperty('--pos', (r.value / r.max * 100) + '%');
         r.setAttribute('aria-valuetext', minutos(a.min));
@@ -752,7 +752,8 @@ function girarSim() {
 }
 function guardarTeste(orig, novo) {
   const rem = {}, partes = [];
-  for (const k of ['w', 'min', 'dias', 'qtd', 'fator', 'kwhMes', 'modo', 'banhos', 'minBanho']) if (novo[k] !== orig[k] && novo[k] !== undefined) rem[k] = novo[k];
+  const campos = orig.modo === 'mensal' && novo.modo === 'mensal' ? ['kwhMes', 'qtd'] : ['w', 'min', 'dias', 'qtd', 'fator', 'kwhMes', 'modo', 'banhos', 'minBanho']; /* na etiqueta, potência e tempo não contam */
+  for (const k of campos) if (novo[k] !== orig[k] && novo[k] !== undefined) rem[k] = novo[k];
   if (!Object.keys(rem).some(k => k !== 'banhos' && k !== 'minBanho')) return avisar('Nada mudou neste teste.');
   if ('w' in rem) partes.push(`${numero(orig.w)} W → ${numero(novo.w)} W`);
   if ('min' in rem) partes.push(`${minutos(orig.min)} → ${minutos(novo.min)} por dia`);
@@ -760,6 +761,7 @@ function guardarTeste(orig, novo) {
   if ('qtd' in rem) partes.push(`${orig.qtd} → ${novo.qtd} unidades`);
   if ('fator' in rem) partes.push(`motor ${Math.round(orig.fator * 100)}% → ${Math.round(novo.fator * 100)}% do tempo`);
   if ('kwhMes' in rem || 'modo' in rem) partes.push(`${numero(C.kwhMes(orig))} → ${numero(C.kwhMes(novo))} kWh por mês`);
+  if ('modo' in rem) partes.splice(0, partes.length - 1); /* trocou o jeito de fazer a conta: o "antes" não tem potência nem tempo, só os kWh se comparam */
   const p = { id: 'p:' + novoId(), aparelho: orig.id, remendo: rem, texto: partes.join(' · ') };
   S.sim.proprias = S.sim.proprias.filter(x => x.aparelho !== orig.id).concat(p); S.sim.on[p.id] = true;
   salvar(); desenhar({ entrada: false });
