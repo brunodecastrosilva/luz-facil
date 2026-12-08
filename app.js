@@ -749,7 +749,7 @@ function telaMais() {
     <ul class="lista">
       ${li('tarifa', IC.conta, 'Minha conta de luz', S.tarifa.propria ? 'Preço da sua conta, bandeira, ligação e iluminação pública.' : 'Ponha o preço da sua conta e acerte os centavos.', `<strong>${reais(r.preco)}</strong>`)}
       ${li('como', IC.info, 'Como o app faz a conta', 'As fórmulas, de onde vêm os números e o que é estimativa.')}
-      ${li('partilhar', IC.parte, 'Compartilhar o resumo', 'O total da casa e os aparelhos que mais pesam, em texto.')}
+      ${li('partilhar', IC.parte, 'Compartilhar o resumo', 'O total da casa e os aparelhos que mais pesam, em imagem ou em texto.')}
       ${instalado() ? '' : li('instalar', IC.copia, 'Pôr na tela inicial', 'Abre como aplicativo, em tela cheia e sem internet.')}
     </ul>
     <div class="secao"><span>Aparência</span></div>
@@ -770,11 +770,80 @@ function textoResumo() {
   const top = r.linhas.slice(0, 5).map((l, i) => `${i + 1}. ${l.a.nome}: ${reais(l.custo)} (${Math.round(l.parte * 100)}%)`).join('\n');
   return `Minha conta de luz pelo Luz Fácil\nEstimativa: ${reais(r.conta.total)} por mês (${numero(r.kwh)} kWh)\n\nO que mais pesa:\n${top}`;
 }
+/* o resumo em imagem: um cartão de 1080 × 1350 desenhado no canvas, com o relógio e os cinco que mais pesam */
+async function cartaoResumo() {
+  const r = C.resumo(S.aparelhos, S.tarifa), L = 1080, A = 1350;
+  const cv = document.createElement('canvas'); cv.width = L; cv.height = A;
+  const x = cv.getContext('2d');
+  try { await Promise.all([document.fonts.load('700 100px "Barlow Condensed"'), document.fonts.load('600 40px "Atkinson Hyperlegible Next"')]); } catch { /* segue com a fonte do sistema */ }
+  const placa = (p, t) => `${p} ${t}px "Barlow Condensed", "Arial Narrow", sans-serif`, texto = (p, t) => `${p} ${t}px "Atkinson Hyperlegible Next", system-ui, sans-serif`;
+  const caixa = (px, py, w, h, raio) => { x.beginPath(); x.roundRect(px, py, w, h, raio); };
+  let g = x.createLinearGradient(0, 0, 0, A); g.addColorStop(0, '#1F1A4D'); g.addColorStop(.5, '#100E24'); x.fillStyle = g; x.fillRect(0, 0, L, A);
+  g = x.createRadialGradient(L / 2, 120, 20, L / 2, 120, 760); g.addColorStop(0, 'rgba(255,196,110,.30)'); g.addColorStop(1, 'rgba(255,196,110,0)'); x.fillStyle = g; x.fillRect(0, 0, L, A);
+  /* o relógio */
+  const mx = 290, my = 86, mw = 500, mh = 330;
+  g = x.createLinearGradient(mx, my, mx + mw, my + mh); g.addColorStop(0, '#3A3842'); g.addColorStop(.6, '#17161C'); g.addColorStop(1, '#0C0B10');
+  x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 50; x.shadowOffsetY = 24; x.fillStyle = g; caixa(mx, my, mw, mh, 54); x.fill(); x.shadowColor = 'transparent';
+  g = x.createLinearGradient(0, my, 0, my + mh); g.addColorStop(0, '#F3EBDA'); g.addColorStop(1, '#E4D9C2'); x.fillStyle = g; caixa(mx + 26, my + 26, mw - 52, mh - 52, 30); x.fill();
+  x.fillStyle = '#1B1A20'; x.font = placa(700, 28); x.textBaseline = 'alphabetic'; x.letterSpacing = '4px'; x.fillText('LUZ FÁCIL', mx + 52, my + 80); x.letterSpacing = '0px';
+  x.textAlign = 'right'; x.font = placa(700, 36); x.fillText('kWh', mx + mw - 52, my + 82); x.textAlign = 'left';
+  const dig = String(Math.min(999999, Math.round(r.kwh * 10))).padStart(6, '0'), tw = 58, th = 84, tx0 = mx + (mw - (6 * tw + 5 * 7 + 24)) / 2, ty = my + 104;
+  x.fillStyle = '#0E0D12'; caixa(tx0, ty, 6 * tw + 5 * 7 + 24, th + 24, 16); x.fill();
+  [...dig].forEach((d, i) => {
+    const px = tx0 + 12 + i * (tw + 7), dec = i === 5; g = x.createLinearGradient(0, ty + 12, 0, ty + 12 + th);
+    (dec ? ['#5A0E08', '#E0483B', '#5A0E08'] : ['#000', '#3A3940', '#000']).forEach((c, k) => g.addColorStop(k / 2, c));
+    x.fillStyle = g; caixa(px, ty + 12, tw, th, 8); x.fill();
+    x.fillStyle = '#F4F1EA'; x.font = placa(700, 62); x.textAlign = 'center'; x.fillText(d, px + tw / 2, ty + 12 + 63);
+  });
+  x.textAlign = 'left'; x.fillStyle = '#4A4650'; x.font = placa(600, 22); x.letterSpacing = '3px'; x.fillText('POR MÊS', mx + 52, ty + th + 60);
+  x.fillStyle = '#0E0D12'; caixa(mx + 70, ty + th + 78, mw - 140, 30, 6); x.fill();
+  g = x.createLinearGradient(0, ty + th + 84, 0, ty + th + 102); g.addColorStop(0, '#8E9299'); g.addColorStop(.4, '#E9ECEF'); g.addColorStop(1, '#6E7279'); x.fillStyle = g; x.fillRect(mx + 70, ty + th + 84, mw - 140, 18);
+  x.fillStyle = '#B3261E'; x.fillRect(mx + mw / 2 - 30, ty + th + 84, 60, 18); x.letterSpacing = '0px';
+  /* o total */
+  x.textAlign = 'center'; x.fillStyle = '#B3AED6'; x.font = placa(600, 34); x.letterSpacing = '6px'; x.fillText('MINHA CASA GASTA', L / 2, 500); x.letterSpacing = '0px';
+  const [int, cent] = r.conta.total.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).split(',');
+  x.font = placa(700, 190); const wi = x.measureText(int).width; x.font = placa(700, 92); const wc = x.measureText(',' + cent).width; x.font = placa(600, 80); const wr = x.measureText('R$ ').width;
+  let px = (L - (wr + wi + wc)) / 2; x.textAlign = 'left';
+  x.fillStyle = '#B3AED6'; x.font = placa(600, 80); x.fillText('R$', px, 660); px += wr;
+  x.fillStyle = '#F6F1E7'; x.shadowColor = 'rgba(255,196,110,.35)'; x.shadowBlur = 60; x.font = placa(700, 190); x.fillText(int, px, 660); px += wi; x.shadowColor = 'transparent';
+  x.font = placa(700, 92); x.fillText(',' + cent, px, 660);
+  x.textAlign = 'center'; x.fillStyle = '#B3AED6'; x.font = texto(500, 34); x.fillText(`por mês · ${numero(r.kwh)} kWh`, L / 2, 718);
+  /* os que mais pesam */
+  x.textAlign = 'left'; x.font = placa(600, 30); x.letterSpacing = '5px'; x.fillStyle = '#B3AED6'; x.fillText('PARA ONDE VAI', 90, 810); x.letterSpacing = '0px';
+  const top = r.linhas.slice(0, 5), max = top[0]?.kwh || 1;
+  top.forEach((l, i) => {
+    const y = 826 + i * 80;
+    x.fillStyle = '#1B1838'; caixa(90, y, 900, 70, 18); x.fill();
+    g = x.createLinearGradient(90, 0, 90 + 900 * l.kwh / max, 0); g.addColorStop(0, 'rgba(255,203,128,.30)'); g.addColorStop(1, 'rgba(255,203,128,.06)'); x.fillStyle = g; caixa(90, y, Math.max(30, 900 * l.kwh / max), 70, 18); x.fill();
+    x.fillStyle = '#FFCB80'; x.fillRect(90 + 14, y + 64, Math.max(10, 900 * l.kwh / max - 28), 6);
+    x.fillStyle = '#F6F1E7'; x.font = texto(700, 32); let nome = l.a.nome; while (x.measureText(nome).width > 560 && nome.length > 4) nome = nome.slice(0, -2); x.fillText(nome === l.a.nome ? nome : nome + '…', 116, y + 44);
+    x.textAlign = 'right'; x.font = placa(700, 40); x.fillText(reais(l.custo), 966, y + 46);
+    x.fillStyle = '#B3AED6'; x.font = texto(500, 26); x.fillText(`${Math.round(l.parte * 100)}%`, 780, y + 44); x.textAlign = 'left';
+  });
+  x.textAlign = 'center'; x.fillStyle = '#FFD9A0'; x.font = placa(700, 38); x.letterSpacing = '3px'; x.fillText('LUZ FÁCIL', L / 2, A - 78); x.letterSpacing = '0px';
+  x.fillStyle = '#B3AED6'; x.font = texto(500, 26); x.fillText('Estimativa feita no aparelho · brunodecastrosilva.github.io/luz-facil', L / 2, A - 38);
+  return new Promise(ok => cv.toBlob(ok, 'image/png'));
+}
 async function partilhar() {
   if (!S.aparelhos.length) return avisar('A casa ainda está no escuro: adicione os aparelhos primeiro.');
-  const text = textoResumo();
-  try { if (navigator.share) return await navigator.share({ title: 'Luz Fácil', text }); await navigator.clipboard.writeText(text); avisar('Resumo copiado. Agora é só colar na conversa.'); }
-  catch (e) { if (e.name !== 'AbortError') avisar('Não deu para compartilhar por aqui.'); }
+  const blob = await cartaoResumo().catch(() => null), url = blob ? URL.createObjectURL(blob) : '';
+  const arq = blob && typeof File === 'function' ? new File([blob], 'minha-conta-de-luz.png', { type: 'image/png' }) : null;
+  const podeArq = arq && navigator.canShare && navigator.canShare({ files: [arq] });
+  janela({
+    titulo: 'Compartilhar o resumo', sub: 'O total da casa e os cinco aparelhos que mais pesam.',
+    corpo: `${url ? `<img class="cartao-img" src="${url}" alt="Cartão com o total de ${reais(C.resumo(S.aparelhos, S.tarifa).conta.total)} por mês e os aparelhos que mais pesam">` : ''}`,
+    pe: `<button type="button" class="btn" data-texto>Copiar em texto</button>${blob ? `<button type="button" class="btn cheio" data-img>${podeArq ? 'Enviar a imagem' : 'Baixar a imagem'}</button>` : ''}`,
+    aoFechar: () => url && URL.revokeObjectURL(url),
+    aoMontar: d => {
+      $('[data-texto]', d).onclick = async () => { try { await navigator.clipboard.writeText(textoResumo()); avisar('Resumo copiado. Agora é só colar na conversa.'); } catch { avisar('Não deu para copiar por aqui.'); } };
+      const bi = $('[data-img]', d); if (bi) bi.onclick = async () => {
+        try {
+          if (podeArq) return await navigator.share({ files: [arq], title: 'Minha conta de luz', text: 'Feito no Luz Fácil' });
+          const a = document.createElement('a'); a.href = url; a.download = 'minha-conta-de-luz.png'; d.append(a); a.click(); a.remove(); avisar('Imagem baixada.');
+        } catch (e) { if (e.name !== 'AbortError') avisar('Não deu para compartilhar por aqui.'); }
+      };
+    },
+  });
 }
 function baixar() {
   const blob = new Blob([JSON.stringify({ app: 'luz-facil', versao: VERSAO, quando: new Date().toISOString(), dados: S }, null, 2)], { type: 'application/json' });
