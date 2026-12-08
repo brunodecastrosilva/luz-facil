@@ -103,7 +103,7 @@ function janela({ titulo, sub = '', corpo = '', pe = '', aoMontar, aoFechar, cla
   d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-fechar]')) fechar(); });
   d.showModal();
   $('.j-corpo', d).scrollTop = 0;
-  if (!empurrado) { history.pushState({ janela: 1 }, ''); empurrado = true; }
+  if (!empurrado) { try { history.pushState({ janela: 1 }, ''); empurrado = true; } catch { /* sem histórico (página embutida): o Voltar não fecha a janela */ } }
   aoMontar && aoMontar(d, fechar);
   return { el: d, fechar };
 }
@@ -154,7 +154,7 @@ function medidorPor(el, kwh, watts) {
 const ROTAS = { casa: telaCasa, leituras: telaLeituras, simular: telaSimular, mais: telaMais };
 const rota = () => { const r = location.hash.replace(/^#\/?/, '').split('/')[0]; return ROTAS[r] ? r : 'casa'; };
 function navHTML() {
-  const r = rota(), it = (id, rot, i) => `<a class="nav-it" href="#/${id}" ${r === id ? 'aria-current="page"' : ''}>${i}<span>${rot}</span></a>`;
+  const r = rota(), it = (id, rot, i) => `<a class="nav-it" href="#${id}" ${r === id ? 'aria-current="page"' : ''}>${i}<span>${rot}</span></a>`;
   return `<div class="nav-in">${it('casa', 'Casa', IC.casa)}${it('leituras', 'Leituras', IC.relogio)}
     <button type="button" class="nav-mais" data-acao="novo" aria-label="Adicionar aparelho">${IC.soma}</button>
     ${it('simular', 'Simular', IC.simular)}${it('mais', 'Mais', IC.mais)}</div>`;
@@ -172,15 +172,29 @@ function desenhar({ entrada = true } = {}) {
   $('meta[name="theme-color"]').content = claro ? '#FBF4E4' : '#1A1640';
 }
 addEventListener('hashchange', () => { desenhar(); scrollTo(0, 0); $('#tela').focus({ preventScroll: true }); });
+/* troca de tela por código. Se há uma janela aberta, a entrada dela no histórico vira a tela nova:
+   assim o history.back() que fecha a janela não desfaz a troca. */
+function ir(id) {
+  if (rota() === id) return desenhar({ entrada: false });
+  if (empurrado) { empurrado = false; try { history.replaceState(null, '', '#' + id); } catch { location.hash = '#' + id; return; } desenhar(); scrollTo(0, 0); }
+  else location.hash = '#' + id;
+}
+$('#pular').addEventListener('click', e => { e.preventDefault(); $('#tela').focus(); });
 
 /* ---------- Casa ---------- */
 const PERIODOS = { dia: ['por dia', 1 / 30], mes: ['por mês', 1], ano: ['por ano', 12] };
 let recemChegados = new Set();
 
+const banhosDe = a => a.tipo === 'chuveiro' && a.modo !== 'mensal' && a.banhos > 0 && a.banhos * a.minBanho === a.min;
 function detalhe(a) {
   const q = a.qtd > 1 ? `${a.qtd} × ` : '';
+  const onde = S.aparelhos.filter(x => x.nome === a.nome).length > 1 ? `${a.comodo} · ` : '';
+  return onde + detalheSem(a, q);
+}
+function detalheSem(a, q) {
   if (a.modo === 'mensal') return `${q}${numero(a.kwhMes, a.kwhMes % 1 ? 1 : 0)} kWh por mês (etiqueta)`;
   const d = a.dias < 7 ? ` · ${a.dias} ${a.dias === 1 ? 'dia' : 'dias'}/sem` : '';
+  if (banhosDe(a)) return `${q}${numero(a.w)} W · ${a.banhos} ${a.banhos === 1 ? 'banho' : 'banhos'} de ${a.minBanho} min${d}`;
   return `${q}${numero(a.w)} W · ${minutos(a.min)}${a.dias < 7 ? '' : '/dia'}${d}`;
 }
 function linhaAp(l, max, i) {
@@ -239,7 +253,7 @@ function telaCasa() {
   const notas = [];
   if (r.conta.cip > 0) notas.push(`<p class="miudo">Com ${reais(r.conta.cip)} de iluminação pública por mês.</p>`);
   if (r.conta.noMinimo) notas.push(`<p class="nota">O consumo fica abaixo do mínimo da ligação: a distribuidora cobra <b>${r.conta.minimo} kWh</b> mesmo assim.</p>`);
-  return `<div class="casa-2"><section class="palco" aria-label="Total da casa"><i class="cabo cabo-h" aria-hidden="true"></i><i class="cabo cabo-v" aria-hidden="true"></i>${medidorHTML()}
+  return `<div class="casa-2"><i class="cabo cabo-d" aria-hidden="true"></i><section class="palco" aria-label="Total da casa"><i class="cabo cabo-h" aria-hidden="true"></i><i class="cabo cabo-v" aria-hidden="true"></i>${medidorHTML()}
       <div class="leitura-casa">
         <div class="rot">Sua casa gasta</div>
         <div class="valor-g" id="total" aria-live="polite">${valorHTML(r.conta.total * mult)}</div>
@@ -262,7 +276,12 @@ function passarCabo() {
   const rp = p.getBoundingClientRect(), rb = b.getBoundingClientRect();
   p.style.setProperty('--cy', (rb.top + rb.height / 2 - rp.top) + 'px');
   p.style.setProperty('--cx', (rb.left - rp.left + 4) + 'px');
-  const f = $('.fios'); if (f) f.style.setProperty('--sobe', Math.max(0, f.getBoundingClientRect().top - rp.bottom) + 'px');
+  const f = $('.fios'); if (!f) return;
+  const rf = f.getBoundingClientRect();
+  f.style.setProperty('--sobe', Math.max(0, rf.top - rp.bottom) + 'px');
+  /* em tela larga o relógio fica ao lado da lista: o cabo sai do borne direito e encontra o tronco */
+  const d = $('.cabo-d'), c2 = $('.casa-2');
+  if (d && c2) { const rc = c2.getBoundingClientRect(); d.style.left = (rb.right - 4 - rc.left) + 'px'; d.style.width = Math.max(0, rf.left + 9 - rb.right + 4) + 'px'; d.style.top = (rb.top + rb.height / 2 - 2.5 - rc.top) + 'px'; f.style.setProperty('--desce', Math.max(0, rb.top + rb.height / 2 - rf.top) + 'px'); }
 }
 addEventListener('resize', passarCabo);
 function brilho() {
@@ -277,7 +296,8 @@ function aposDesenhar() {
     /* os tambores saem do zero na primeira vez, para a pessoa ver o relógio rodar */
     requestAnimationFrame(() => medidorPor(m, tot.kwh, w));
     passarCabo();
-    const t = $('#total'); if (t) t.dataset.v = tot.conta.total * PERIODOS[S.pref.periodo][1];
+    const t = $('#total'), alvo = tot.conta.total * PERIODOS[S.pref.periodo][1];
+    if (t) { if (recemChegados.size) { t.dataset.v = 0; correr(t, alvo, valorHTML); } else t.dataset.v = alvo; }
     if (recemChegados.size) setTimeout(() => recemChegados.clear(), 1500);
   }
   if (r === 'simular') { girarSim(); if ($('#taxi')) vivoComeca(); }
@@ -288,7 +308,13 @@ function atualizarCasa() {
   salvar();
   if (rota() !== 'casa' || !$('#lista') || !S.aparelhos.length) return desenhar({ entrada: false });
   const r = C.resumo(S.aparelhos, S.tarifa), mult = PERIODOS[S.pref.periodo][1];
+  const antes = new Map($$('#lista .ap').map(b => [b.dataset.id, b.getBoundingClientRect().top]));
   $('#lista').innerHTML = listaCasa(r); aplicarCss($('#lista')); passarCabo();
+  if (!semMovimento()) for (const b of $$('#lista .ap')) {
+    const y0 = antes.get(b.dataset.id); if (y0 == null) continue;
+    const dy = y0 - b.getBoundingClientRect().top;
+    if (Math.abs(dy) > 2) b.parentElement.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.3,.7,.2,1)' });
+  }
   correr($('#total'), r.conta.total * mult, valorHTML);
   $('#sob-kwh').textContent = `${numero(r.kwh * mult, r.kwh * mult < 100 ? 1 : 0)} kWh`;
   medidorPor($('.medidor'), r.kwh, brilho());
@@ -317,7 +343,7 @@ function montarCasa() {
       $('[data-ok]', d).onclick = () => {
         for (const c of itens) if (marc.has(c.id)) { const a = doCatalogo(c); S.aparelhos.push(a); recemChegados.add(a.id); }
         salvar(); fechar();
-        if (rota() !== 'casa') location.hash = '#/casa'; else desenhar({ entrada: false });
+        ir('casa');
         setTimeout(() => avisar('Casa acesa. Toque num aparelho para acertar o uso.'), 900);
       };
     },
@@ -375,7 +401,11 @@ function editarAparelho(orig, { novo = false, sim = false } = {}) {
     </div>
     ${topoEd}
     <div id="b-tempo">
-      <div class="bloco"><div class="regua"><label class="rotulo" for="f-min">Tempo ligado por dia</label><output id="o-min" for="f-min"></output></div>
+      <div class="bloco dois" id="b-banhos" ${a.tipo === 'chuveiro' ? '' : 'hidden'}>
+        <div><span class="rotulo" id="r-banhos">Banhos por dia</span><div class="passo" role="group" aria-labelledby="r-banhos"><button type="button" data-banhos="-1" aria-label="Um banho a menos">−</button><output id="o-banhos"></output><button type="button" data-banhos="1" aria-label="Um banho a mais">+</button></div></div>
+        <div><span class="rotulo" id="r-minb">Minutos por banho</span><div class="passo" role="group" aria-labelledby="r-minb"><button type="button" data-minb="-1" aria-label="Um minuto a menos">−</button><output id="o-minb"></output><button type="button" data-minb="1" aria-label="Um minuto a mais">+</button></div></div>
+        <p class="ajuda larga" id="o-banho-total"></p></div>
+      <div class="bloco" id="b-regua" ${a.tipo === 'chuveiro' ? 'hidden' : ''}><div class="regua"><label class="rotulo" for="f-min">Tempo ligado por dia</label><output id="o-min" for="f-min"></output></div>
         <input type="range" id="f-min" min="0" max="${PARADAS.length - 1}" step="1" value="${paradaDe(a.min || 60)}"><p class="ajuda" id="dica">${esc(dicaDe(a))}</p></div>
       <div class="bloco"><span class="rotulo" id="r-dias">Dias por semana</span><div class="dias" role="group" aria-labelledby="r-dias">${[1, 2, 3, 4, 5, 6, 7].map(n => `<button type="button" data-dias="${n}" aria-pressed="${(a.dias || 7) === n}">${n}</button>`).join('')}</div></div>
       <label class="campo"><span>Potência</span><span class="com-unidade"><input class="entrada" id="f-w" inputmode="numeric" value="${numero(a.w || 0)}" autocomplete="off"><b>W</b></span><small>Está na etiqueta ou no manual do aparelho, em watts.</small></label>
@@ -413,10 +443,14 @@ function editarAparelho(orig, { novo = false, sim = false } = {}) {
         r.setAttribute('aria-valuetext', minutos(a.min));
         const f = $('#f-fator', d); f.style.setProperty('--pos', ((f.value - 30) / 70 * 100) + '%'); $('#o-fator', d).textContent = f.value + '% do tempo';
         $('#o-qtd', d).textContent = a.qtd;
+        if (a.tipo === 'chuveiro') { $('#o-banhos', d).textContent = a.banhos; $('#o-minb', d).textContent = a.minBanho; $('#o-banho-total', d).textContent = `São ${minutos(a.min)} de chuveiro ligado por dia, somando a casa toda.`; }
         girar(fenda, w);
       };
       a.qtd = a.qtd || 1; a.dias = a.dias || 7; a.min = a.min ?? 60; a.fator = a.fator ?? 1; a.modo = a.modo || 'tempo';
-      if (a.modo !== 'mensal') a.min = PARADAS.includes(a.min) ? a.min : a.min; // mantém o valor exato até a régua ser tocada
+      if (a.tipo === 'chuveiro') {
+        if (!(a.banhos > 0)) a.banhos = Math.min(20, Math.max(1, Math.round(a.min / 8)));
+        if (!(a.minBanho > 0) || a.banhos * a.minBanho !== a.min) a.minBanho = Math.min(60, Math.max(1, Math.round(a.min / a.banhos)));
+      }
       d.addEventListener('input', e => {
         const t = e.target;
         if (t.id === 'f-nome') { a.nome = t.value; if (!nomePrimeiro) $('#j-t', d).textContent = t.value.trim() || 'Aparelho'; }
@@ -436,6 +470,8 @@ function editarAparelho(orig, { novo = false, sim = false } = {}) {
         }
         if (b.dataset.dias) { a.dias = +b.dataset.dias; $$('[data-dias]', d).forEach(x => x.setAttribute('aria-pressed', x === b)); }
         if (b.dataset.qtd) a.qtd = Math.min(99, Math.max(1, a.qtd + +b.dataset.qtd));
+        if (b.dataset.banhos) { a.banhos = Math.min(20, Math.max(1, a.banhos + +b.dataset.banhos)); a.min = a.banhos * a.minBanho; }
+        if (b.dataset.minb) { a.minBanho = Math.min(60, Math.max(1, a.minBanho + +b.dataset.minb)); a.min = a.banhos * a.minBanho; }
         if (b.hasAttribute('data-excluir')) {
           const i = S.aparelhos.findIndex(x => x.id === orig.id), guardado = S.aparelhos[i];
           S.aparelhos.splice(i, 1); fechar(); atualizarCasa();
@@ -448,7 +484,7 @@ function editarAparelho(orig, { novo = false, sim = false } = {}) {
           if (sim) { guardarTeste(orig, a); fechar(); return; }
           if (novo) { S.aparelhos.push(a); recemChegados.add(a.id); } else Object.assign(S.aparelhos.find(x => x.id === orig.id), a);
           fechar();
-          if (rota() !== 'casa') { salvar(); location.hash = '#/casa'; } else atualizarCasa();
+          if (rota() !== 'casa') { salvar(); ir('casa'); } else atualizarCasa();
           return;
         }
         atual();
@@ -673,8 +709,8 @@ function girarSim() {
 }
 function guardarTeste(orig, novo) {
   const rem = {}, partes = [];
-  for (const k of ['w', 'min', 'dias', 'qtd', 'fator', 'kwhMes', 'modo']) if (novo[k] !== orig[k] && novo[k] !== undefined) rem[k] = novo[k];
-  if (!Object.keys(rem).length) return avisar('Nada mudou neste teste.');
+  for (const k of ['w', 'min', 'dias', 'qtd', 'fator', 'kwhMes', 'modo', 'banhos', 'minBanho']) if (novo[k] !== orig[k] && novo[k] !== undefined) rem[k] = novo[k];
+  if (!Object.keys(rem).some(k => k !== 'banhos' && k !== 'minBanho')) return avisar('Nada mudou neste teste.');
   if ('w' in rem) partes.push(`${numero(orig.w)} W → ${numero(novo.w)} W`);
   if ('min' in rem) partes.push(`${minutos(orig.min)} → ${minutos(novo.min)} por dia`);
   if ('dias' in rem) partes.push(`${orig.dias} → ${novo.dias} dias por semana`);
@@ -698,7 +734,7 @@ function aplicarSim() {
   confirmar({
     titulo: 'Aplicar à casa?', texto: `Os aparelhos passam a valer com as mudanças ligadas: ${eco >= 0 ? 'menos' : 'mais'} ${reais(Math.abs(eco))} por mês na estimativa.`, ok: 'Aplicar',
     aoConfirmar: () => {
-      S.aparelhos = C.comRemendos(S.aparelhos, s.rem); S.sim = { on: {}, proprias: [] }; salvar(); location.hash = '#/casa';
+      S.aparelhos = C.comRemendos(S.aparelhos, s.rem); S.sim = { on: {}, proprias: [] }; salvar(); ir('casa');
       setTimeout(() => avisar('Mudanças aplicadas à casa.', { rotulo: 'Desfazer', run: () => { const g = JSON.parse(antes); S.aparelhos = g.a; S.sim = g.sim; salvar(); desenhar({ entrada: false }); } }), 500);
     },
   });
@@ -750,7 +786,7 @@ async function restaurar(arq) {
     const j = JSON.parse(await arq.text());
     if (j.app !== 'luz-facil' || !j.dados || j.dados.v !== 1 || !Array.isArray(j.dados.aparelhos)) throw new Error('formato');
     const limpo = PADRAO(), d = j.dados;
-    limpo.aparelhos = d.aparelhos.filter(a => a && typeof a.nome === 'string').map(a => ({ id: String(a.id || novoId()), base: String(a.base || ''), nome: a.nome.slice(0, 40), tipo: String(a.tipo || 'tomada'), comodo: COMODOS.includes(a.comodo) ? a.comodo : 'Sala', w: +a.w || 0, min: +a.min || 0, dias: Math.min(7, Math.max(1, +a.dias || 7)), qtd: Math.min(99, Math.max(1, +a.qtd || 1)), modo: a.modo === 'mensal' ? 'mensal' : 'tempo', fator: Math.min(1, Math.max(.3, +a.fator || 1)), kwhMes: +a.kwhMes || 0 }));
+    limpo.aparelhos = d.aparelhos.filter(a => a && typeof a.nome === 'string').map(a => ({ id: String(a.id || novoId()), base: String(a.base || ''), nome: a.nome.slice(0, 40), tipo: String(a.tipo || 'tomada'), comodo: COMODOS.includes(a.comodo) ? a.comodo : 'Sala', w: +a.w || 0, min: +a.min || 0, dias: Math.min(7, Math.max(1, +a.dias || 7)), qtd: Math.min(99, Math.max(1, +a.qtd || 1)), modo: a.modo === 'mensal' ? 'mensal' : 'tempo', fator: Math.min(1, Math.max(.3, +a.fator || 1)), kwhMes: +a.kwhMes || 0, ...(a.banhos > 0 && a.minBanho > 0 ? { banhos: Math.min(20, Math.round(+a.banhos)), minBanho: Math.min(60, Math.round(+a.minBanho)) } : {}) }));
     limpo.leituras = (d.leituras || []).filter(l => l && /^\d{4}-\d\d-\d\d$/.test(l.data) && Number.isFinite(+l.kwh)).map(l => ({ id: String(l.id || novoId()), data: l.data, kwh: Math.round(+l.kwh), conta: !!l.conta }));
     const t = d.tarifa || {};
     limpo.tarifa = { preco: +t.preco > 0 && +t.preco < 10 ? +t.preco : C.PRECO_PADRAO, propria: !!t.propria, bandeira: C.BANDEIRAS[t.bandeira] ? t.bandeira : 'verde', ligacao: C.LIGACOES[t.ligacao] ? t.ligacao : 'mono', cip: Math.max(0, +t.cip || 0), ciclo: +t.ciclo >= 15 && +t.ciclo <= 45 ? Math.round(+t.ciclo) : 30 };
@@ -838,7 +874,7 @@ document.addEventListener('click', e => {
     case 'partilhar': partilhar(); break;
     case 'baixar': baixar(); break;
     case 'restaurar': $('#arq').click(); break;
-    case 'apagar': confirmar({ titulo: 'Apagar tudo?', texto: 'Os aparelhos, as leituras e os ajustes saem deste aparelho. Não dá para desfazer.', ok: 'Apagar tudo', perigo: true, aoConfirmar: () => { localStorage.removeItem(CHAVE); S = PADRAO(); location.hash = '#/casa'; desenhar(); avisar('Tudo apagado deste aparelho.'); } }); break;
+    case 'apagar': confirmar({ titulo: 'Apagar tudo?', texto: 'Os aparelhos, as leituras e os ajustes saem deste aparelho. Não dá para desfazer.', ok: 'Apagar tudo', perigo: true, aoConfirmar: () => { localStorage.removeItem(CHAVE); S = PADRAO(); ir('casa'); avisar('Tudo apagado deste aparelho.'); } }); break;
   }
 });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role="button"][data-acao]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });

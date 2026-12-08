@@ -57,7 +57,8 @@ test('editar um aparelho muda o total, guarda e sobrevive a recarregar', async (
   assert.match(await texto(p, '#total'), /129,00/); // 66 + 45 + 18
   await p.click('.ap[data-id=c]');
   assert.match(await texto(p, '#v-custo'), /66,00/);
-  await p.locator('#f-min').fill('8'); // 12 min
+  assert.equal(await texto(p, '#o-banhos'), '3'); assert.equal(await texto(p, '#o-minb'), '8');
+  for (let i = 0; i < 4; i++) await p.click('dialog [data-minb="-1"]'); // 3 banhos de 4 min = 12 min
   assert.match(await texto(p, '#v-custo'), /33,00/);
   await p.fill('#f-w', '4.400');
   assert.match(await texto(p, '#v-custo'), /26,40/);
@@ -69,7 +70,12 @@ test('editar um aparelho muda o total, guarda e sobrevive a recarregar', async (
   await p.reload(); await p.waitForSelector('.ap');
   assert.match(await texto(p, '#total'), /115,80/);
   const c = (await dados(p)).aparelhos.find(a => a.id === 'c');
-  assert.deepEqual([c.w, c.min, c.qtd], [4400, 12, 2]);
+  assert.deepEqual([c.w, c.min, c.qtd, c.banhos, c.minBanho], [4400, 12, 2, 3, 4]);
+  assert.match(await texto(p, '.ap[data-id=c]'), /3 banhos de 4 min/);
+  /* os outros aparelhos usam a régua de tempo */
+  await p.click('.ap[data-id=l]'); await p.locator('#f-min').fill('19'); // 2 h 30
+  assert.match(await texto(p, '#o-min'), /2 h 30/); assert.match(await texto(p, '#v-custo'), /9,00/);
+  await p.click('dialog [data-fechar]'); await p.waitForSelector('dialog', { state: 'detached' });
   semErros(p); await p.context().close();
 });
 
@@ -108,7 +114,7 @@ test('minha conta de luz: o preço sai da conta e vale na casa', async () => {
 });
 
 test('leituras: com duas leituras o app diz para onde a conta caminha', async () => {
-  const p = await abrir({ dados: CASA, hash: '#/leituras' });
+  const p = await abrir({ dados: CASA, hash: '#leituras' });
   assert.match(await texto(p, '#tela'), /Duas leituras bastam/i);
   const dia = n => p.evaluate(n => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, n);
   await p.click('[data-acao=leitura][data-conta]');
@@ -127,14 +133,15 @@ test('leituras: com duas leituras o app diz para onde a conta caminha', async ()
 });
 
 test('simular: ligar uma ideia mostra a economia e aplicar muda a casa', async () => {
-  const p = await abrir({ dados: CASA, hash: '#/simular' });
+  const p = await abrir({ dados: CASA, hash: '#simular' });
   assert.equal(await p.locator('[data-acao=ideia]').count(), 3); // banho, LED e 1 hora a menos de lâmpada
   await p.click('[data-acao=ideia][data-id="c:banho"]');
   assert.match(await texto(p, '.economia'), /16,50 por mês/); assert.match(await texto(p, '.economia'), /198,00 em um ano/);
   await p.click('[data-acao=ideia][data-id="l:led"]');
   assert.match(await texto(p, '.economia'), /31,80 por mês/);
   await p.click('[data-acao=aplicar-sim]'); await p.click('dialog [data-ok]');
-  await p.waitForSelector('.ap');
+  await p.waitForSelector('.ap'); await p.waitForTimeout(400);
+  assert.match(p.url(), /#casa$/, 'continua na Casa depois de a janela fechar');
   assert.match(await texto(p, '#total'), /97,20/);
   const d = await dados(p);
   assert.equal(d.aparelhos.find(a => a.id === 'c').min, 18); assert.equal(d.aparelhos.find(a => a.id === 'l').w, 9);
@@ -142,7 +149,7 @@ test('simular: ligar uma ideia mostra a economia e aplicar muda a casa', async (
 });
 
 test('simular do seu jeito: o teste fica guardado sem mexer na casa', async () => {
-  const p = await abrir({ dados: CASA, hash: '#/simular' });
+  const p = await abrir({ dados: CASA, hash: '#simular' });
   await p.click('[data-acao=testar]'); await p.click('dialog .li[data-id=c]');
   await p.waitForSelector('#f-w'); await p.fill('#f-w', '4400'); await p.click('dialog [data-ok]');
   await p.waitForSelector('dialog', { state: 'detached' });
@@ -153,14 +160,14 @@ test('simular do seu jeito: o teste fica guardado sem mexer na casa', async () =
 });
 
 test('cópia de segurança: baixa, apaga tudo e restaura igual', async () => {
-  const p = await abrir({ dados: CASA, hash: '#/mais' });
+  const p = await abrir({ dados: CASA, hash: '#mais' });
   const [baixado] = await Promise.all([p.waitForEvent('download'), p.click('[data-acao=baixar]')]);
   const caminho = await baixado.path(), copia = JSON.parse(await readFile(caminho, 'utf8'));
   assert.equal(copia.app, 'luz-facil'); assert.equal(copia.dados.aparelhos.length, 3);
   await p.click('[data-acao=apagar]'); await p.click('dialog [data-ok]');
   await p.waitForSelector('[data-acao=montar]');
   assert.equal(await p.evaluate(() => localStorage.getItem('luzfacil.dados')), null);
-  await p.goto(srv.url + '#/mais'); await p.waitForSelector('#arq', { state: 'attached' });
+  await p.goto(srv.url + '#mais'); await p.waitForSelector('#arq', { state: 'attached' });
   await p.setInputFiles('#arq', caminho); await p.click('dialog [data-ok]');
   await p.waitForFunction(() => JSON.parse(localStorage.getItem('luzfacil.dados') || '{}').aparelhos?.length === 3);
   /* arquivo que não é do app é recusado com explicação */
@@ -187,7 +194,7 @@ test('texto de fora não vira HTML', async () => {
 
 for (const [largura, altura] of [[320, 568], [390, 844], [768, 1024], [1280, 800]]) {
   test(`sem rolagem lateral em ${largura} px`, async () => {
-    for (const hash of ['', '#/leituras', '#/simular', '#/mais']) {
+    for (const hash of ['', '#leituras', '#simular', '#mais']) {
       const p = await abrir({ dados: CASA, largura, altura, hash });
       const sobra = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       assert.ok(sobra <= 0, `${hash || 'casa'} passa ${sobra}px da largura`);
@@ -204,7 +211,7 @@ for (const tema of ['dark', 'light']) {
       const r = await new AxeBuilder({ page: p }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
       assert.deepEqual(r.violations.map(v => `${onde}: ${v.id} (${v.nodes.length}) ${v.nodes[0].target}`), []);
     };
-    for (const hash of ['', '#/leituras', '#/simular', '#/mais']) { const p = await abrir({ dados: cheio, tema, hash }); await conferir(p, hash || 'casa'); await p.context().close(); }
+    for (const hash of ['', '#leituras', '#simular', '#mais']) { const p = await abrir({ dados: cheio, tema, hash }); await conferir(p, hash || 'casa'); await p.context().close(); }
     const v = await abrir({ tema }); await conferir(v, 'vazio'); await v.click('[data-acao=montar]'); await v.waitForSelector('dialog[open]'); await conferir(v, 'montar'); await v.context().close();
     const p = await abrir({ dados: cheio, tema });
     await p.click('.ap[data-id=c]'); await p.waitForSelector('dialog[open]'); await conferir(p, 'editar'); await p.click('dialog [data-fechar]'); await p.waitForSelector('dialog', { state: 'detached' });

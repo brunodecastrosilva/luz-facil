@@ -134,8 +134,10 @@ export function ideias(aparelhos, t = {}) {
     const q = num(a.qtd, 1), min = num(a.min);
     if (a.modo === 'mensal') continue;
     if (a.tipo === 'chuveiro' && min >= 4) {
-      const novo = Math.max(1, Math.round(min * 0.75));
-      add(a, 'banho', 'Banhos um pouco mais curtos', `${a.nome}: de ${minutos(min)} para ${minutos(novo)} por dia.`, { min: novo });
+      /* com os banhos contados, a ideia tira 2 minutos de cada um; sem eles, um quarto do tempo */
+      const b = num(a.banhos), mb = num(a.minBanho);
+      if (b > 0 && mb > 3 && b * mb === min) add(a, 'banho', 'Banhos 2 minutos mais curtos', `${a.nome}: ${b} ${b === 1 ? 'banho' : 'banhos'} de ${mb - 2} min em vez de ${mb} min.`, { min: b * (mb - 2), minBanho: mb - 2 });
+      else { const novo = Math.max(1, Math.round(min * 0.75)); add(a, 'banho', 'Banhos um pouco mais curtos', `${a.nome}: de ${minutos(min)} para ${minutos(novo)} por dia.`, { min: novo }); }
     }
     if (a.tipo === 'lampada' && num(a.w) >= 15) {
       const led = num(a.w) >= 80 ? 15 : num(a.w) >= 30 ? 9 : 9;

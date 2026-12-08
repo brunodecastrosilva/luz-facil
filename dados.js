@@ -38,7 +38,7 @@ export const icone = t => `<svg viewBox="0 0 24 24" width="24" height="24" fill=
    modo 'mensal': kWh por mês da etiqueta. fator: parte do tempo em que o motor trabalha de verdade. */
 const c = (id, nome, tipo, comodo, w, min, dias = 7, mais = {}) => ({ id, nome, tipo, comodo, w, min, dias, qtd: 1, modo: 'tempo', fator: 1, ...mais });
 export const CATALOGO = [
-  c('chuveiro', 'Chuveiro elétrico', 'chuveiro', 'Banheiro', 5500, 24, 7, { dica: 'Some os banhos de todo mundo num dia.' }),
+  c('chuveiro', 'Chuveiro elétrico', 'chuveiro', 'Banheiro', 5500, 24, 7, { banhos: 3, minBanho: 8 }),
   { id: 'geladeira', nome: 'Geladeira', tipo: 'geladeira', comodo: 'Cozinha', modo: 'mensal', kwhMes: 45, qtd: 1, dica: 'Use o consumo mensal da etiqueta do Inmetro.' },
   c('lampada-led', 'Lâmpada LED', 'lampada', 'Casa toda', 9, 300, 7, { qtd: 6, dica: 'O tempo é o de cada lâmpada, em média.' }),
   c('tv', 'TV', 'tv', 'Sala', 90, 300),
@@ -51,7 +51,7 @@ export const CATALOGO = [
   c('fritadeira', 'Fritadeira sem óleo', 'fritadeira', 'Cozinha', 1500, 20, 4),
   c('forno', 'Forno elétrico', 'forno', 'Cozinha', 1750, 40, 2),
   c('ferro', 'Ferro de passar', 'ferro', 'Área de serviço', 1200, 60, 1),
-  c('roteador', 'Roteador Wi-Fi', 'roteador', 'Sala', 10, 1440),
+  c('roteador', 'Roteador Wi‑Fi', 'roteador', 'Sala', 10, 1440),
   c('notebook', 'Notebook', 'computador', 'Escritório', 60, 300, 5),
   c('computador', 'Computador de mesa', 'computador', 'Escritório', 200, 240, 5),
   c('celular', 'Carregador de celular', 'celular', 'Quarto', 10, 180, 7, { qtd: 2 }),
