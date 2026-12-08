@@ -2,7 +2,7 @@
 import * as C from './conta.js';
 import { CATALOGO, COMECO, COMODOS, icone } from './dados.js';
 
-export const VERSAO = '0.2.1';
+export const VERSAO = '0.3.0';
 const CHAVE = 'luzfacil.dados';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -251,7 +251,6 @@ function telaCasa() {
   const r = C.resumo(S.aparelhos, S.tarifa), [, mult] = PERIODOS[S.pref.periodo];
   const seg = Object.entries(PERIODOS).map(([k, [rot]]) => `<button type="button" data-acao="periodo" data-v="${k}" aria-pressed="${S.pref.periodo === k}">${rot.replace('por ', '')}</button>`).join('');
   const notas = [];
-  if (r.conta.cip > 0) notas.push(`<p class="miudo">Com ${reais(r.conta.cip)} de iluminação pública por mês.</p>`);
   if (r.conta.noMinimo) notas.push(`<p class="nota">O consumo fica abaixo do mínimo da ligação: a distribuidora cobra <b>${r.conta.minimo} kWh</b> mesmo assim.</p>`);
   return `<div class="casa-2"><i class="cabo cabo-d" aria-hidden="true"></i><section class="palco" aria-label="Total da casa"><i class="cabo cabo-h" aria-hidden="true"></i><i class="cabo cabo-v" aria-hidden="true"></i>${medidorHTML()}
       <div class="leitura-casa">
@@ -261,6 +260,7 @@ function telaCasa() {
 </div>
         <button type="button" class="selo ${S.tarifa.propria ? '' : 'chama'}" data-acao="tarifa">${seloTarifa(r.preco)}</button>
         ${notas.join('')}
+        <div id="feita">${feitaHTML(r.conta)}</div>
         <div id="meta">${metaHTML(r.conta.total)}</div>
       </div></section>
     <section aria-label="Aparelhos">
@@ -323,7 +323,18 @@ function atualizarCasa() {
   selo.textContent = seloTarifa(r.preco);
   selo.classList.toggle('chama', !S.tarifa.propria);
   $('#meta').innerHTML = metaHTML(r.conta.total); aplicarCss($('#meta'));
+  $('#feita').innerHTML = feitaHTML(r.conta); aplicarCss($('#feita'));
   setTimeout(() => recemChegados.clear(), 1500);
+}
+
+/* ---------- de que é feita a conta do mês: energia, bandeira e iluminação pública (só aparece quando há mais que energia) ---------- */
+function feitaHTML(conta) {
+  const extra = (C.BANDEIRAS[S.tarifa.bandeira] || C.BANDEIRAS.verde).extra, band = conta.cobrado * extra, cip = conta.kwh > 0 ? conta.cip : 0, en = conta.energia - band;
+  if (!(conta.total > 0) || (band < 0.005 && cip < 0.005)) return '';
+  const partes = [['e', 'Energia', en], ['b', 'Bandeira', band], ['c', 'Iluminação', cip]].filter(x => x[2] >= 0.005);
+  return `<div class="feita"><span class="feita-t">Na conta do mês</span>
+    <div class="feita-b" aria-hidden="true">${partes.map(([k, , v]) => `<i class="${k}" data-css="flex-grow:${(v / conta.total * 100).toFixed(2)}"></i>`).join('')}</div>
+    <ul>${partes.map(([k, n, v]) => `<li class="${k}"><span>${n}</span><b>${reais(v)}</b></li>`).join('')}</ul></div>`;
 }
 
 /* ---------- meta da conta: um teto por mês, sempre comparado com a conta do mês ---------- */

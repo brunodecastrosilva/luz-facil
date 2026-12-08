@@ -109,7 +109,7 @@ test('minha conta de luz: o preço sai da conta e vale na casa', async () => {
   const d = await dados(p);
   assert.equal(d.tarifa.propria, true); assert.equal(d.tarifa.preco, 1.036); assert.equal(d.tarifa.cip, 18.4);
   assert.match(await texto(p, '#total'), /152,04/); // 129 × 1,036 + 18,40
-  assert.match(await texto(p, '#tela'), /iluminação pública/);
+  assert.match(await texto(p, '.feita'), /Energia\s*R\$\s133,64[\s\S]*Iluminação\s*R\$\s18,40/);
   semErros(p); await p.context().close();
 });
 

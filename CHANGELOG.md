@@ -1,5 +1,10 @@
 # O que mudou
 
+## 0.3.0 · 08/12/2026
+
+- **De que é feita a conta:** quando há bandeira ou iluminação pública, a Casa mostra quanto do mês é energia, quanto é bandeira e quanto é iluminação.
+- Nas Leituras, os quatro números do mês ficam em pares, sem um deles sobrando sozinho.
+
 ## 0.2.1 · 08/12/2026
 
 - O chuveiro mostra quanto custa cada banho e cada minuto a mais.
