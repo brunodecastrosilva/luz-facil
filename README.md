@@ -44,7 +44,7 @@ npm test           # contas e navegador (PLAYWRIGHT_CHANNEL=chrome usa o Chrome 
 - Bandeiras (ANEEL, conferidas em 07/12/2026): amarela R$ 1,885, vermelha 1 R$ 4,463 e vermelha 2 R$ 7,877 a cada 100 kWh.
 - Mínimo da ligação (custo de disponibilidade): 30, 50 e 100 kWh (mono, bi e trifásica).
 - Disco do relógio: constante de 3,6 Wh por volta.
-- As potências do catálogo são valores típicos; a etiqueta do aparelho vale mais. O resultado é estimativa.
+- As potências do catálogo são valores típicos, comparados em 08/12/2026 com a tabela de estimativa de consumo da Eletrobras/Procel. Onde os aparelhos de hoje são mais fortes que os da tabela (chuveiro de 5.500 W, ferro, cafeteira, liquidificador), vale o valor atual. A etiqueta do aparelho vale mais que qualquer tabela. O resultado é estimativa.
 
 ## Família Fácil: o que segue e o que falta
 
