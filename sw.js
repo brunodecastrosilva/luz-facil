@@ -12,8 +12,8 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const fonte = u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com';
   if (u.origin !== location.origin && !fonte) return;
-  e.respondWith(caches.match(e.request, { ignoreSearch: u.origin === location.origin && !u.search.startsWith('?v=') }).then(guardado => {
-    const rede = fetch(e.request).then(r => { if (r.ok || r.type === 'opaque') { const copia = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copia)); } return r; });
-    return guardado || rede.catch(() => caches.match('index.html'));
-  }));
+  /* o app vem da rede quando há rede (sempre a versão nova) e do cache quando não há; as fontes, do cache primeiro */
+  const daRede = () => fetch(e.request).then(r => { if (r.ok || r.type === 'opaque') { const copia = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copia)); } return r; });
+  const doCache = () => caches.match(e.request, { ignoreSearch: !fonte });
+  e.respondWith(fonte ? doCache().then(g => g || daRede()) : daRede().catch(() => doCache().then(g => g || caches.match('index.html'))));
 });

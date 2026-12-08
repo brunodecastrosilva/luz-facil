@@ -15,7 +15,7 @@ const PADRAO = () => ({
   v: 1, aparelhos: [], leituras: [],
   tarifa: { preco: C.PRECO_PADRAO, propria: false, bandeira: 'verde', ligacao: 'mono', cip: 0, ciclo: 30 },
   sim: { on: {}, proprias: [] },
-  pref: { tema: 'auto', periodo: 'mes', anim: true, ordem: 'gasto' },
+  pref: { tema: 'auto', periodo: 'mes', anim: true, ordem: 'gasto', simAba: 'mudar', tensao: 220 },
 });
 function carregar() {
   try {
@@ -55,6 +55,7 @@ function aplicarCss(raiz = document) {
     el.removeAttribute('data-css');
   }
 }
+const toque = () => { try { S.pref.anim && navigator.vibrate && navigator.vibrate(8); } catch { /* sem vibração */ } };
 const semMovimento = () => !S.pref.anim || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let avisoT;
@@ -191,6 +192,31 @@ function linhaAp(l, max, i) {
       <span class="ap-det">${esc(detalhe(a))}</span><span class="ap-parte">${parte < 1 && l.kwh > 0 ? 'menos de 1' : parte}%</span>
     </button></li>`;
 }
+/* a casa em corte: cada cômodo acende conforme pesa na conta */
+const PLANTA = { 'Quarto': [34, 92, 91, 68], 'Banheiro': [125, 92, 90, 68], 'Escritório': [215, 92, 91, 68], 'Sala': [34, 160, 91, 68], 'Cozinha': [125, 160, 90, 68], 'Área de serviço': [215, 160, 91, 68] };
+function mapaCasa(grupos, total) {
+  const max = Math.max(...grupos.map(g => g.custo), 0.01), por = Object.fromEntries(grupos.map(g => [g.nome, g]));
+  const mistura = (a, b, k) => `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * k)).join(',')})`;
+  const cor = t => t < .55 ? mistura([44, 38, 92], [168, 98, 52], t / .55) : mistura([168, 98, 52], [255, 212, 144], (t - .55) / .45);
+  const peca = (nome, forma, cx, cy, curto) => {
+    const g = por[nome], t = g ? .12 + .88 * Math.sqrt(g.custo / max) : 0, claro = t > .74;
+    const rot = `${nome}: ${g ? reais(g.custo) + ' por mês, ' + Math.round(g.custo / total * 100) + '% da energia' : 'nenhum aparelho'}`;
+    return `<g class="comodo ${g ? 'tem' : ''} ${claro ? 'claro' : ''}" ${g ? `role="button" tabindex="0" data-acao="ir-comodo" data-v="${esc(nome)}"` : ''} aria-label="${esc(rot)}">
+      ${forma.replace('/>', ` fill="${g ? cor(t) : '#17152F'}"/>`)}
+      <text x="${cx}" y="${cy - (g ? 5 : -3)}" class="c-nome">${esc(curto || nome)}</text>${g ? `<text x="${cx}" y="${cy + 13}" class="c-valor">${reais(g.custo, 0)}</text>` : ''}</g>`;
+  };
+  const quartos = Object.entries(PLANTA).map(([n, [x, y, w, h]]) => peca(n, `<rect x="${x + 2}" y="${y + 2}" width="${w - 4}" height="${h - 4}" rx="5"/>`, x + w / 2, y + h / 2 + 2, n === 'Área de serviço' ? 'Serviço' : '')).join('');
+  return `<svg class="mapa" viewBox="0 0 340 280" role="group" aria-label="A casa por cômodo">
+    <circle cx="292" cy="34" r="13" class="lua"/><circle cx="286" cy="30" r="11" class="lua-sombra"/>
+    <circle cx="40" cy="30" r="1.400" class="estrela"/><circle cx="84" cy="52" r="1" class="estrela"/><circle cx="248" cy="62" r="1.200" class="estrela"/><circle cx="18" cy="70" r="1" class="estrela"/>
+    <rect x="236" y="40" width="20" height="34" rx="2" class="parede"/>
+    <path d="M12 96 L170 16 L328 96 Z" class="telhado"/>
+    <rect x="30" y="88" width="280" height="144" rx="6" class="parede"/>
+    ${peca('Casa toda', '<path d="M100 84 L170 48 L240 84 Z"/>', 170, 74)}
+    ${quartos}
+    ${peca('Quintal', '<rect x="4" y="238" width="332" height="40" rx="8"/>', 170, 258)}
+  </svg>`;
+}
 function listaCasa(r) {
   const max = r.linhas[0]?.kwh || 0;
   if (S.pref.ordem !== 'comodo') return `<ul class="fios">${r.linhas.map((l, i) => linhaAp(l, max, i)).join('')}</ul>`;
@@ -198,7 +224,7 @@ function listaCasa(r) {
   for (const l of r.linhas) { if (!grupos.has(l.a.comodo)) grupos.set(l.a.comodo, []); grupos.get(l.a.comodo).push(l); }
   const ord = [...grupos].map(([nome, ls]) => ({ nome, ls, custo: ls.reduce((s, l) => s + l.custo, 0) })).sort((a, b) => b.custo - a.custo);
   let i = 0;
-  return `<ul class="fios">${ord.map(g => `<li class="grupo"><span>${esc(g.nome)}</span><span>${reais(g.custo)}</span></li>${g.ls.map(l => linhaAp(l, max, i++)).join('')}`).join('')}</ul>`;
+  return `<div class="mapa-caixa">${mapaCasa(ord, r.linhas.reduce((t, l) => t + l.custo, 0) || 1)}</div><ul class="fios">${ord.map(g => `<li class="grupo" data-comodo="${esc(g.nome)}"><span>${esc(g.nome)}</span><span>${reais(g.custo)}</span></li>${g.ls.map(l => linhaAp(l, max, i++)).join('')}`).join('')}</ul>`;
 }
 const seloTarifa = p => S.tarifa.propria ? `${reais(p)} o kWh, pela sua conta` : `${reais(p)} o kWh · usar o preço da minha conta`;
 function telaCasa() {
@@ -254,7 +280,7 @@ function aposDesenhar() {
     const t = $('#total'); if (t) t.dataset.v = tot.conta.total * PERIODOS[S.pref.periodo][1];
     if (recemChegados.size) setTimeout(() => recemChegados.clear(), 1500);
   }
-  if (r === 'simular') girarSim();
+  if (r === 'simular') { girarSim(); if ($('#taxi')) vivoComeca(); }
   if (r === 'leituras') aplicarCss();
 }
 /* muda os dados da casa sem redesenhar o relógio: os tambores rolam e o número corre */
@@ -262,7 +288,7 @@ function atualizarCasa() {
   salvar();
   if (rota() !== 'casa' || !$('#lista') || !S.aparelhos.length) return desenhar({ entrada: false });
   const r = C.resumo(S.aparelhos, S.tarifa), mult = PERIODOS[S.pref.periodo][1];
-  $('#lista').innerHTML = listaCasa(r); aplicarCss($('#lista'));
+  $('#lista').innerHTML = listaCasa(r); aplicarCss($('#lista')); passarCabo();
   correr($('#total'), r.conta.total * mult, valorHTML);
   $('#sob-kwh').textContent = `${numero(r.kwh * mult, r.kwh * mult < 100 ? 1 : 0)} kWh`;
   medidorPor($('.medidor'), r.kwh, brilho());
@@ -345,13 +371,14 @@ function editarAparelho(orig, { novo = false, sim = false } = {}) {
       <div class="visor-l"><b id="v-custo"></b><span id="v-kwh"></span></div>
       <div class="med-fenda" aria-hidden="true"><div class="med-disco"><i class="med-marca"></i></div></div>
       <div class="leg"><span id="v-w"></span><span id="v-volta"></span></div>
+      <p class="visor-hora" id="v-hora"></p>
     </div>
     ${topoEd}
     <div id="b-tempo">
-      <label class="campo"><span>Potência</span><span class="com-unidade"><input class="entrada" id="f-w" inputmode="numeric" value="${numero(a.w || 0)}" autocomplete="off"><b>W</b></span><small>Está na etiqueta ou no manual do aparelho, em watts.</small></label>
       <div class="bloco"><div class="regua"><label class="rotulo" for="f-min">Tempo ligado por dia</label><output id="o-min" for="f-min"></output></div>
         <input type="range" id="f-min" min="0" max="${PARADAS.length - 1}" step="1" value="${paradaDe(a.min || 60)}"><p class="ajuda" id="dica">${esc(dicaDe(a))}</p></div>
       <div class="bloco"><span class="rotulo" id="r-dias">Dias por semana</span><div class="dias" role="group" aria-labelledby="r-dias">${[1, 2, 3, 4, 5, 6, 7].map(n => `<button type="button" data-dias="${n}" aria-pressed="${(a.dias || 7) === n}">${n}</button>`).join('')}</div></div>
+      <label class="campo"><span>Potência</span><span class="com-unidade"><input class="entrada" id="f-w" inputmode="numeric" value="${numero(a.w || 0)}" autocomplete="off"><b>W</b></span><small>Está na etiqueta ou no manual do aparelho, em watts.</small></label>
       <div class="bloco" id="b-fator" ${(a.fator ?? 1) < 1 || a.tipo === 'ar' ? '' : 'hidden'}><div class="regua"><label class="rotulo" for="f-fator">Do tempo ligado, o motor trabalha</label><output id="o-fator" for="f-fator"></output></div>
         <input type="range" id="f-fator" min="30" max="100" step="5" value="${Math.round((a.fator ?? 1) * 100)}"><p class="ajuda">Ar-condicionado liga e desliga o compressor sozinho. Modelo inverter costuma ficar perto de 60%.</p></div>
     </div>
@@ -379,6 +406,8 @@ function editarAparelho(orig, { novo = false, sim = false } = {}) {
         $('#v-w', d).textContent = mensal() ? `em média ${numero(w)} W` : `ligado: ${numero(w)} W`;
         const volta = C.segundosPorVolta(w);
         $('#v-volta', d).textContent = w > 0 ? `uma volta do disco a cada ${volta < 10 ? numero(volta, 1) : numero(volta)} s` : 'disco parado';
+        const hora = w / 1000 * preco;
+        $('#v-hora', d).textContent = mensal() || !(hora > 0) ? '' : hora >= 1.2 ? `Cada minuto ligado custa ${reais(hora / 60)}; uma hora, ${reais(hora)}.` : `Cada hora ligado custa ${reais(hora)}.`;
         $('#o-min', d).textContent = minutos(a.min);
         const r = $('#f-min', d); r.style.setProperty('--pos', (r.value / r.max * 100) + '%');
         r.setAttribute('aria-valuetext', minutos(a.min));
@@ -511,9 +540,18 @@ function telaLeituras() {
         <div class="fatos"><div class="fato"><b>${numero(ac.consumo)} kWh</b><span>até agora</span></div><div class="fato"><b>${reais(ac.ate.energia)}</b><span>de energia até agora</span></div><div class="fato"><b>${numero(ac.media, 1)} kWh</b><span>por dia, em média</span></div>${ac.recente != null ? `<div class="fato"><b>${numero(ac.recente, 1)} kWh</b><span>por dia, desde a penúltima</span></div>` : ''}</div>
         ${ac.dias < 5 ? '<p class="ajuda">Com poucos dias, a projeção ainda balança. Ela firma depois de uma semana.</p>' : ''}</div>${compara}`;
   }
-  return `<div class="estreita">${cab}${topo}
+  return `<div class="estreita">${cab}${topo}${ritmoHTML(ord)}
     <button type="button" class="btn cheio largo espaco" data-acao="leitura" id="anotar">${IC.soma}Anotar leitura</button>
     <div class="secao"><span>Leituras anotadas</span></div><ul class="lista">${linhas}</ul></div>`;
+}
+/* o ritmo entre uma leitura e a seguinte, em kWh por dia: uma barra por intervalo */
+function ritmoHTML(ordDesc) {
+  const l = [...ordDesc].reverse(), trechos = [];
+  for (let i = 1; i < l.length; i++) { const d = C.diasEntre(l[i - 1].data, l[i].data); if (d >= 1) trechos.push({ de: l[i - 1].data, ate: l[i].data, dias: d, v: C.diferenca(l[i - 1].kwh, l[i].kwh) / d }); }
+  if (trechos.length < 2) return '';
+  const ult = trechos.slice(-8), max = Math.max(...ult.map(t => t.v), 0.1);
+  return `<div class="cartao"><h2>O ritmo da casa</h2><p>Quantos kWh por dia entre uma leitura e a seguinte.</p>
+    <ol class="ritmo" aria-label="kWh por dia em cada intervalo">${ult.map(t => `<li><b>${numero(t.v, 1)}</b><i data-css="--h:${Math.max(4, t.v / max * 100).toFixed(1)}%"></i><span>${C.dataCurta(t.ate)}</span><span class="so-leitor"> kWh por dia de ${C.dataLonga(t.de)} a ${C.dataLonga(t.ate)}</span></li>`).join('')}</ol></div>`;
 }
 function abrirLeitura(id, daConta = false) {
   const ex = S.leituras.find(l => l.id === id), hoje = C.hojeIso();
@@ -555,7 +593,10 @@ function cenario() {
   return { ids, rem, k0, k1, c0: C.contaDoMes(k0, S.tarifa), c1: C.contaDoMes(k1, S.tarifa), ativas: Object.keys(rem).length };
 }
 function telaSimular() {
-  const cab = `<h1 class="titulo">Simular</h1><p class="sub">Ligue uma mudança e veja a conta responder. A casa só muda quando você aplicar.</p>`;
+  const vivoOn = S.pref.simAba === 'vivo';
+  const abas = `<div class="seg bloco" role="group" aria-label="Modo de simular"><button type="button" data-acao="sim-aba" data-v="mudar" aria-pressed="${!vivoOn}">Mudanças</button><button type="button" data-acao="sim-aba" data-v="vivo" aria-pressed="${vivoOn}">Ao vivo</button></div>`;
+  const cab = `<h1 class="titulo">Simular</h1><p class="sub">${vivoOn ? 'Ligue os aparelhos e veja o relógio correr, como se fosse agora.' : 'Ligue uma mudança e veja a conta responder. A casa só muda quando você aplicar.'}</p>${S.aparelhos.length ? abas : ''}`;
+  if (vivoOn && S.aparelhos.length) return `<div class="estreita">${cab}${vivoHTML()}</div>`;
   if (!S.aparelhos.length) return `<div class="estreita">${cab}<div class="vazio"><h2>Primeiro, a casa</h2><p>Com os aparelhos na lista, o app mostra o que cada mudança faria na conta.</p><button type="button" class="btn cheio largo" data-acao="montar">${IC.raio}Acender a casa</button></div></div>`;
   const s = cenario(), preco = C.precoKwh(S.tarifa);
   const eco = s.c0.total - s.c1.total;
@@ -574,9 +615,52 @@ function telaSimular() {
     <button type="button" class="btn largo" data-acao="testar">${IC.simular}Escolher um aparelho</button>
     <div class="barra-fixa" id="barra-sim" ${s.ativas ? '' : 'hidden'}><button type="button" class="btn" data-acao="limpar-sim">Limpar</button><button type="button" class="btn cheio" data-acao="aplicar-sim">Aplicar à casa</button></div></div>`;
 }
+/* ---------- Ao vivo: liga os aparelhos e o relógio corre ---------- */
+const vivo = { on: new Set(), wh: 0, seg: 0, ultimo: 0, quadro: 0 };
+/* na hora em que está ligado, o aparelho puxa a potência cheia (o fator do compressor só vale na média do mês) */
+const wattsAgora = a => a.modo === 'mensal' ? C.wattsLigado(a) : Math.max(0, +a.w || 0) * (a.qtd || 1);
+const wattsVivos = () => S.aparelhos.filter(a => vivo.on.has(a.id)).reduce((t, a) => t + wattsAgora(a), 0);
+function vivoHTML() {
+  for (const id of [...vivo.on]) if (!S.aparelhos.some(a => a.id === id)) vivo.on.delete(id);
+  const r = C.resumo(S.aparelhos, S.tarifa);
+  const ord = [...S.aparelhos].sort((a, b) => wattsAgora(b) - wattsAgora(a));
+  return `<div class="taximetro" id="taxi">
+      <div class="taxi-topo"><span>Ligado agora</span><span id="tx-tempo">00:00</span></div>
+      <div class="taxi-w"><b id="tx-w">0</b><small>W</small></div>
+      <div class="med-fenda" aria-hidden="true"><div class="med-disco"><i class="med-marca"></i></div></div>
+      <div class="taxi-linhas"><div><span>Por hora</span><b id="tx-hora">${reais(0)}</b></div><div><span>Desde que ligou</span><b id="tx-soma">${reais(0, 4)}</b></div><div><span>Corrente</span><b id="tx-a">0 A</b></div></div>
+      <p class="taxi-nota" id="tx-nota" role="status"></p>
+    </div>
+    <div class="secao"><span>Toque para ligar</span><div class="seg pq" role="group" aria-label="Tensão da casa"><button type="button" data-acao="tensao" data-v="127" aria-pressed="${S.pref.tensao === 127}">127 V</button><button type="button" data-acao="tensao" data-v="220" aria-pressed="${S.pref.tensao !== 127}">220 V</button></div></div>
+    <div class="grade vivos">${ord.map(a => `<button type="button" class="pega tecla" data-acao="vivo" data-id="${esc(a.id)}" aria-pressed="${vivo.on.has(a.id)}">${icone(a.tipo)}<span>${esc(a.nome)}<small>${a.modo === 'mensal' ? 'média de ' : ''}${numero(wattsAgora(a))} W</small></span></button>`).join('')}</div>
+    <div class="linha-btn espaco"><button type="button" class="btn" data-acao="vivo-zerar">Desligar tudo e zerar</button></div>
+    <p class="ajuda espaco">É o que o relógio marcaria com estes aparelhos ligados ao mesmo tempo. O disco gira na velocidade de verdade.</p>`;
+}
+function vivoPinta() {
+  const el = $('#taxi'); if (!el) return;
+  const w = wattsVivos(), preco = C.precoKwh(S.tarifa), v = S.pref.tensao === 127 ? 127 : 220, amp = w / v;
+  correr($('#tx-w'), Math.round(w), x => numero(x));
+  $('#tx-hora').textContent = reais(w / 1000 * preco);
+  $('#tx-a').textContent = `${numero(amp, amp < 10 ? 1 : 0)} A`;
+  $('#tx-nota').textContent = amp > 40 ? 'Passa de 40 A. Muita casa tem disjuntor geral desse tamanho, e ele pode desarmar com tudo isso junto.' : w > 0 ? '' : 'Nada ligado. O disco está parado.';
+  el.classList.toggle('aceso', w > 0);
+  girar(el, w);
+  document.documentElement.style.setProperty('--brilho', Math.min(1, w / 3000 + (w > 0 ? .25 : 0)).toFixed(2));
+}
+function vivoCorre(t) {
+  const el = $('#taxi'); if (!el) { vivo.quadro = 0; return; }
+  const w = wattsVivos();
+  if (vivo.ultimo && w > 0) { const dt = Math.min(1, (t - vivo.ultimo) / 1000); vivo.wh += w * dt / 3600; vivo.seg += dt; }
+  vivo.ultimo = t;
+  $('#tx-soma').textContent = reais(vivo.wh / 1000 * C.precoKwh(S.tarifa), 4);
+  const sgs = Math.floor(vivo.seg); $('#tx-tempo').textContent = `${String(Math.floor(sgs / 60)).padStart(2, '0')}:${String(sgs % 60).padStart(2, '0')}`;
+  vivo.quadro = requestAnimationFrame(vivoCorre);
+}
+function vivoComeca() { vivoPinta(); cancelAnimationFrame(vivo.quadro); vivo.ultimo = 0; vivo.quadro = requestAnimationFrame(vivoCorre); }
+
 function placarHTML(s) {
   const eco = s.c0.total - s.c1.total;
-  return `<div class="duelo"><div class="lado"><span>Hoje</span><b>${reais(s.c0.total)}</b></div>${IC.vai}<div class="lado novo"><span>Com as mudanças</span><b>${reais(s.c1.total)}</b></div></div>
+  return `<div class="duelo"><div class="lado"><span>Hoje</span><b>${reais(s.c0.total)}</b></div>${IC.vai}<div class="lado novo"><span>Com as mudanças</span><b id="sim-novo" data-v="${s.c1.total}">${reais(s.c1.total)}</b></div></div>
     <div class="fendas" aria-hidden="true"><div class="fenda-l"><span>Hoje</span><div class="med-fenda" id="fenda-0"><div class="med-disco"><i class="med-marca"></i></div></div></div>
     <div class="fenda-l"><span>Depois</span><div class="med-fenda" id="fenda-1"><div class="med-disco"><i class="med-marca"></i></div></div></div></div>
     ${Math.abs(eco) > 0.005 ? `<div class="economia" role="status"><b>${eco > 0 ? 'Economia de' : 'Aumento de'} ${reais(Math.abs(eco))} por mês</b><span>${reais(Math.abs(eco) * 12)} em um ano</span></div>` : `<p class="ajuda">Ligue uma das mudanças abaixo. O disco de baixo mostra o relógio depois dela.</p>`}`;
@@ -630,6 +714,7 @@ function telaMais() {
       ${li('tarifa', IC.conta, 'Minha conta de luz', S.tarifa.propria ? 'Preço da sua conta, bandeira, ligação e iluminação pública.' : 'Ponha o preço da sua conta e acerte os centavos.', `<strong>${reais(r.preco)}</strong>`)}
       ${li('como', IC.info, 'Como o app faz a conta', 'As fórmulas, de onde vêm os números e o que é estimativa.')}
       ${li('partilhar', IC.parte, 'Compartilhar o resumo', 'O total da casa e os aparelhos que mais pesam, em texto.')}
+      ${instalado() ? '' : li('instalar', IC.copia, 'Pôr na tela inicial', 'Abre como aplicativo, em tela cheia e sem internet.')}
     </ul>
     <div class="secao"><span>Aparência</span></div>
     <div class="cartao"><span class="rotulo" id="r-tema">Tema</span><div class="seg" role="group" aria-labelledby="r-tema">${temas}</div>
@@ -702,6 +787,17 @@ function abrirSobre() {
   });
 }
 
+/* ---------- instalar ---------- */
+let convite = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); convite = e; if (rota() === 'mais') desenhar({ entrada: false }); });
+addEventListener('appinstalled', () => { convite = null; if (rota() === 'mais') desenhar({ entrada: false }); });
+const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function instalar() {
+  if (convite) { convite.prompt(); convite.userChoice.finally(() => { convite = null; }); return; }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  janela({ titulo: 'Pôr na tela inicial', corpo: `<div class="prosa"><p>${ios ? 'No Safari, toque em <b>Compartilhar</b> (o quadrado com a seta para cima) e depois em <b>Adicionar à Tela de Início</b>.' : 'No menu do navegador (os três pontos), toque em <b>Instalar aplicativo</b> ou <b>Adicionar à tela inicial</b>.'}</p><p>O Luz Fácil passa a abrir como um aplicativo, em tela cheia e sem internet.</p></div>` });
+}
+
 /* ---------- cliques ---------- */
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-acao]'); if (!b || b.closest('dialog')) return;
@@ -718,18 +814,26 @@ document.addEventListener('click', e => {
     }
     case 'ordem': S.pref.ordem = v; $$('[data-acao="ordem"]').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === v)); atualizarCasa(); break;
     case 'tarifa': abrirTarifa(); break;
+    case 'ir-comodo': { const g = $$('.grupo').find(x => x.dataset.comodo === v); if (g) { g.scrollIntoView({ behavior: semMovimento() ? 'auto' : 'smooth', block: 'start' }); g.classList.remove('pisca'); void g.offsetWidth; g.classList.add('pisca'); } break; }
     case 'leitura': abrirLeitura(b.dataset.id, !!b.dataset.conta); break;
     case 'ideia': {
-      const id = b.dataset.id; if (S.sim.on[id]) delete S.sim.on[id]; else S.sim.on[id] = true; salvar();
+      const id = b.dataset.id; if (S.sim.on[id]) delete S.sim.on[id]; else S.sim.on[id] = true; salvar(); toque();
       b.setAttribute('aria-checked', !!S.sim.on[id]);
-      const s = cenario(); $('#placar').innerHTML = placarHTML(s); $('#barra-sim').hidden = !s.ativas; girarSim(); break;
+      const antes = Number($('#sim-novo')?.dataset.v);
+      const s = cenario(); $('#placar').innerHTML = placarHTML(s); $('#barra-sim').hidden = !s.ativas; girarSim();
+      const n = $('#sim-novo'); if (Number.isFinite(antes)) { n.dataset.v = antes; correr(n, s.c1.total, v => reais(v)); } break;
     }
     case 'testar': escolherParaTestar(); break;
+    case 'sim-aba': S.pref.simAba = v; salvar(); desenhar({ entrada: false }); break;
+    case 'tensao': S.pref.tensao = +v; salvar(); $$('[data-acao="tensao"]').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === v)); vivoPinta(); break;
+    case 'vivo': { const id = b.dataset.id; vivo.on.has(id) ? vivo.on.delete(id) : vivo.on.add(id); b.setAttribute('aria-pressed', vivo.on.has(id)); toque(); vivoPinta(); break; }
+    case 'vivo-zerar': vivo.on.clear(); vivo.wh = 0; vivo.seg = 0; $$('[data-acao="vivo"]').forEach(x => x.setAttribute('aria-pressed', 'false')); vivoPinta(); break;
     case 'limpar-sim': S.sim.on = {}; salvar(); desenhar({ entrada: false }); break;
     case 'aplicar-sim': aplicarSim(); break;
     case 'tema': S.pref.tema = v; salvar(); desenhar({ entrada: false }); break;
     case 'anim': S.pref.anim = !S.pref.anim; salvar(); desenhar({ entrada: false }); break;
     case 'como': abrirComo(); break;
+    case 'instalar': instalar(); break;
     case 'sobre': abrirSobre(); break;
     case 'partilhar': partilhar(); break;
     case 'baixar': baixar(); break;
@@ -737,6 +841,7 @@ document.addEventListener('click', e => {
     case 'apagar': confirmar({ titulo: 'Apagar tudo?', texto: 'Os aparelhos, as leituras e os ajustes saem deste aparelho. Não dá para desfazer.', ok: 'Apagar tudo', perigo: true, aoConfirmar: () => { localStorage.removeItem(CHAVE); S = PADRAO(); location.hash = '#/casa'; desenhar(); avisar('Tudo apagado deste aparelho.'); } }); break;
   }
 });
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role="button"][data-acao]')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
 document.addEventListener('change', e => { if (e.target.id === 'arq' && e.target.files[0]) { restaurar(e.target.files[0]); e.target.value = ''; } });
 matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => desenhar({ entrada: false }));
 
