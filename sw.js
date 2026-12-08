@@ -1,5 +1,5 @@
 /* Luz Fácil · service worker: guarda o app para abrir sem internet. O nome do cache muda a cada versão. */
-const VERSAO = '0.4.0';
+const VERSAO = '0.4.1';
 const CACHE = 'luz-facil-' + VERSAO;
 const ARQUIVOS = ['./', 'index.html', 'estilo.css?v=' + VERSAO, 'app.js?v=' + VERSAO, 'conta.js', 'dados.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 

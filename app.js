@@ -2,7 +2,7 @@
 import * as C from './conta.js';
 import { CATALOGO, COMECO, COMODOS, icone } from './dados.js';
 
-export const VERSAO = '0.4.0';
+export const VERSAO = '0.4.1';
 const CHAVE = 'luzfacil.dados';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -192,9 +192,9 @@ function detalhe(a) {
   return onde + detalheSem(a, q);
 }
 function detalheSem(a, q) {
-  if (a.modo === 'mensal') return `${q}${numero(a.kwhMes, a.kwhMes % 1 ? 1 : 0)} kWh por mês (etiqueta)`;
+  if (a.modo === 'mensal') return `${q}${numero(a.kwhMes, a.kwhMes % 1 ? 1 : 0)} kWh por mês`;
   const d = a.dias < 7 ? ` · ${a.dias} ${a.dias === 1 ? 'dia' : 'dias'}/sem` : '';
-  if (banhosDe(a)) return `${q}${a.banhos} ${a.banhos === 1 ? 'banho' : 'banhos'} de ${a.minBanho} min${d} · ${numero(a.w)} W`;
+  if (banhosDe(a)) return `${q}${a.banhos} ${a.banhos === 1 ? 'banho' : 'banhos'} de ${a.minBanho} min${d}`;
   return `${q}${numero(a.w)} W · ${minutos(a.min)}${a.dias < 7 ? '' : '/dia'}${d}`;
 }
 function linhaAp(l, max, i) {

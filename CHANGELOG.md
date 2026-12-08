@@ -1,5 +1,9 @@
 # O que mudou
 
+## 0.4.1 · 08/12/2026
+
+- Na lista da Casa, a linha de baixo do chuveiro e da geladeira ficou mais curta para caber inteira no celular (antes terminava em reticências).
+
 ## 0.4.0 · 08/12/2026
 
 - **Contas que já fecharam:** nas Leituras, cada mês entre duas leituras da conta aparece com os kWh, o valor pelo preço de hoje e a diferença para o mês anterior.
