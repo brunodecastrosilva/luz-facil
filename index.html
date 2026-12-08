@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'">
+<title>Luz Fácil</title>
+<meta name="description" content="Veja para onde vai a sua conta de luz: quanto cada aparelho pesa, quanto a conta vai dar e o que muda se você mudar.">
+<meta name="theme-color" content="#100E24">
+<meta name="color-scheme" content="dark light">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400..800&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="estilo.css?v=0.1.0">
+</head>
+<body>
+<a class="pular" href="#tela">Pular para o conteúdo</a>
+<div class="ceu" aria-hidden="true"></div>
+<header class="topo">
+  <a class="marca" href="#/casa" aria-label="Luz Fácil, início">
+    <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#17143A"/><circle cx="16" cy="15" r="8.500" fill="#FFD9A0"/><path d="M17.600 8.500l-5.100 7.300h3.400l-1.500 6.700 5.200-7.700h-3.500z" fill="#17143A"/></svg>
+    <span>Luz Fácil</span>
+  </a>
+  <div id="topo-acao"></div>
+</header>
+<main id="tela" tabindex="-1"></main>
+<nav id="nav" class="nav" aria-label="Seções"></nav>
+<div id="aviso" class="aviso" role="status" aria-live="polite"></div>
+<noscript><p class="sem-js">O Luz Fácil precisa do JavaScript ligado para fazer as contas.</p></noscript>
+<script type="module" src="app.js?v=0.1.0"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# O que mudou
+
+## 0.1.0 · 08/12/2026
+
+Primeira versão.
+
+- **Casa:** o relógio de luz mostra a estimativa do mês, com o disco girando na velocidade da média da casa, e cada aparelho aparece ligado por um fio, do que mais pesa para o que menos pesa. Dá para ver por gasto ou por cômodo, por dia, por mês ou por ano.
+- **Aparelhos:** catálogo com 30 aparelhos comuns; potência, tempo por dia, dias por semana e quantidade, com o valor mudando na hora. Geladeira e freezer usam o consumo da etiqueta.
+- **Minha conta de luz:** o preço do kWh sai da sua conta (total, consumo e iluminação pública), com bandeira e mínimo da ligação.
+- **Leituras:** com duas leituras do relógio, o app diz para onde a conta caminha e compara com a lista de aparelhos.
+- **Simular:** ideias calculadas para a sua casa e testes do seu jeito, com a economia por mês e por ano; a casa só muda quando você aplica.
+- **Seus dados:** tudo fica no aparelho; cópia de segurança em arquivo, restaurar e apagar tudo. Tema claro, escuro ou automático.

@@ -1,0 +1,19 @@
+{
+  "id": "/luz-facil/",
+  "name": "Luz Fácil",
+  "short_name": "Luz Fácil",
+  "description": "Veja para onde vai a sua conta de luz.",
+  "lang": "pt-BR",
+  "start_url": "/luz-facil/",
+  "scope": "/luz-facil/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#100E24",
+  "theme_color": "#100E24",
+  "categories": ["utilities", "finance"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
