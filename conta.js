@@ -93,6 +93,18 @@ export const diasEntre = (a, b) => Math.round((emDia(b) - emDia(a)) / DIA);
 /* o relógio de cinco dígitos volta a zero depois de 99.999 */
 export function diferenca(de, ate, voltas = 100000) { const d = num(ate) - num(de); return d < 0 ? d + voltas : d; }
 
+/* meses fechados: de uma leitura que veio na conta até a leitura da conta seguinte, do mais novo para o mais antigo */
+export function fechadas(leituras, t = {}) {
+  const c = (leituras || []).filter(l => l && l.conta).sort((x, y) => emDia(x.data) - emDia(y.data));
+  const r = [];
+  for (let i = 1; i < c.length; i++) {
+    const dias = diasEntre(c[i - 1].data, c[i].data); if (dias < 1) continue;
+    const kwh = diferenca(c[i - 1].kwh, c[i].kwh);
+    r.push({ de: c[i - 1].data, ate: c[i].data, dias, kwh, porDia: kwh / dias, total: contaDoMes(kwh, t).total });
+  }
+  return r.reverse();
+}
+
 /* acompanha o mês pelas leituras.
    O ciclo começa na leitura mais recente marcada como "da conta" (a da distribuidora); sem ela, na primeira leitura.
    Devolve null quando ainda não dá para dizer nada. */

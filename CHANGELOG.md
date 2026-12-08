@@ -1,5 +1,9 @@
 # O que mudou
 
+## 0.4.0 · 08/12/2026
+
+- **Contas que já fecharam:** nas Leituras, cada mês entre duas leituras da conta aparece com os kWh, o valor pelo preço de hoje e a diferença para o mês anterior.
+
 ## 0.3.0 · 08/12/2026
 
 - **De que é feita a conta:** quando há bandeira ou iluminação pública, a Casa mostra quanto do mês é energia, quanto é bandeira e quanto é iluminação.

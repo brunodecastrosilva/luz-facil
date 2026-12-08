@@ -419,6 +419,15 @@ dialog.janela.sai::backdrop { animation: veu .26s ease reverse forwards; }
 .visor .leg { display: flex; justify-content: space-between; font: 600 11px/1 var(--f-placa); letter-spacing: .12em; text-transform: uppercase; color: #9A96A8; }
 
 .visor-hora { color: #D9D5E4; font-size: 13.500px; margin-top: 8px; min-height: 1.300em; }
+.fechadas { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.fechadas li { display: grid; grid-template-columns: 84px 1fr auto; gap: 10px; align-items: center; font-size: 14px; }
+.fechadas small { display: block; color: var(--apagado); font-size: 12.500px; }
+.fechadas .b { height: 12px; border-radius: 99px; background: var(--sup-2); overflow: hidden; }
+.fechadas .b i { display: block; height: 100%; width: var(--p, 0%); border-radius: 99px; background: linear-gradient(90deg, var(--fio-fraco), var(--fio)); }
+.fechadas .f-valor { text-align: right; font-variant-numeric: tabular-nums; }
+.fechadas .f-valor b { font: 700 18px/1.1 var(--f-placa); }
+.fechadas em { font-style: normal; font-weight: 700; }
+.fechadas em.sobe { color: var(--perigo); } .fechadas em.desce { color: var(--menta); }
 .ritmo { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; height: 150px; align-items: end; }
 .ritmo li { display: grid; grid-template-rows: auto 1fr auto; height: 100%; justify-items: center; gap: 4px; min-width: 0; }
 .ritmo b { font: 700 17px/1 var(--f-placa); font-variant-numeric: tabular-nums; align-self: end; }

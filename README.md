@@ -12,7 +12,7 @@ Endereço: `brunodecastrosilva.github.io/luz-facil/`
 - **Aparelhos:** catálogo de 30 aparelhos comuns com valores típicos, todos editáveis: potência, tempo por dia, dias por semana e quantidade. Geladeira e freezer usam o consumo mensal da etiqueta.
 - **Meta da conta:** um teto por mês; a Casa mostra se cabe, e o Simular e as Leituras também.
 - **Minha conta de luz:** o preço do kWh sai da conta da pessoa (total, consumo e iluminação pública), com bandeira tarifária e mínimo da ligação.
-- **Leituras:** com duas leituras do relógio, projeta a conta do mês e compara com a lista de aparelhos.
+- **Leituras:** com duas leituras do relógio, projeta a conta do mês, compara com a lista de aparelhos e guarda as contas que já fecharam.
 - **Simular:** *Mudanças* (ideias calculadas para a casa e testes livres, com a economia por mês e por ano) e *Ao vivo* (liga os aparelhos e mostra watts, custo por hora, corrente e o disco na velocidade real).
 - **Mais:** tema, animações, cópia de segurança em arquivo, restaurar, apagar tudo, como o app faz a conta.
 

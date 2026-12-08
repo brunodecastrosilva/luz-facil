@@ -2,7 +2,7 @@
 import * as C from './conta.js';
 import { CATALOGO, COMECO, COMODOS, icone } from './dados.js';
 
-export const VERSAO = '0.3.0';
+export const VERSAO = '0.4.0';
 const CHAVE = 'luzfacil.dados';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -629,9 +629,17 @@ function telaLeituras() {
         <div class="fatos"><div class="fato"><b>${numero(ac.consumo)} kWh</b><span>até agora</span></div><div class="fato"><b>${reais(ac.ate.energia)}</b><span>de energia até agora</span></div><div class="fato"><b>${numero(ac.media, 1)} kWh</b><span>por dia, em média</span></div>${ac.recente != null ? `<div class="fato"><b>${numero(ac.recente, 1)} kWh</b><span>por dia, desde a penúltima</span></div>` : ''}</div>
         ${ac.dias < 5 ? '<p class="ajuda">Com poucos dias, a projeção ainda balança. Ela firma depois de uma semana.</p>' : ''}</div>${compara}`;
   }
-  return `<div class="estreita">${cab}${topo}${ritmoHTML(ord)}
+  return `<div class="estreita">${cab}${topo}${fechadasHTML()}${ritmoHTML(ord)}
     <button type="button" class="btn cheio largo espaco" data-acao="leitura" id="anotar">${IC.soma}Anotar leitura</button>
     <div class="secao"><span>Leituras anotadas</span></div><ul class="lista">${linhas}</ul></div>`;
+}
+/* as contas que já fecharam, pelo preço de hoje, para comparar um mês com o outro */
+function fechadasHTML() {
+  const f = C.fechadas(S.leituras, S.tarifa).slice(0, 6); if (!f.length) return '';
+  const max = Math.max(...f.map(x => x.kwh), 1);
+  return `<div class="cartao"><h2>Contas que já fecharam</h2><p>De uma leitura da conta até a seguinte, pelo preço de hoje.</p>
+    <ul class="fechadas">${f.map((x, i) => { const ant = f[i + 1], dif = ant ? x.kwh - ant.kwh : 0;
+      return `<li><span class="f-quando">até ${C.dataCurta(x.ate)}<small>${x.dias} dias</small></span><span class="b"><i data-css="--p:${(x.kwh / max * 100).toFixed(1)}%"></i></span><span class="f-valor"><b>${reais(x.total)}</b><small>${numero(x.kwh)} kWh${ant && Math.abs(dif) >= 1 ? ` · <em class="${dif > 0 ? 'sobe' : 'desce'}">${dif > 0 ? '+' : '−'}${numero(Math.abs(dif))}</em>` : ''}</small></span></li>`; }).join('')}</ul></div>`;
 }
 /* o ritmo entre uma leitura e a seguinte, em kWh por dia: uma barra por intervalo */
 function ritmoHTML(ordDesc) {

@@ -86,3 +86,15 @@ test('formatos em português', () => {
   assert.ok(Number.isNaN(C.lerNumero('')));
   assert.equal(C.dataLonga('2026-12-08'), '8 de dezembro');
 });
+
+test('contas fechadas: de uma leitura da conta até a seguinte, da mais nova para a mais antiga', () => {
+  const t = { preco: 1, ligacao: 'mono', cip: 10 };
+  const f = C.fechadas([
+    { data: '2026-09-10', kwh: 99900, conta: true }, { data: '2026-10-10', kwh: 100, conta: true },
+    { data: '2026-10-20', kwh: 180, conta: false }, { data: '2026-11-09', kwh: 340, conta: true },
+  ], t);
+  assert.equal(f.length, 2);
+  assert.deepEqual([f[0].kwh, f[0].dias, f[0].total], [240, 30, 250]);
+  assert.deepEqual([f[1].kwh, f[1].dias], [200, 30]); // o relógio virou de 99.999 para 0
+  assert.deepEqual(C.fechadas([{ data: '2026-10-10', kwh: 100, conta: true }], t), []);
+});
