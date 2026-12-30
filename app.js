@@ -1,19 +1,6 @@
-/* Metade da Laranja · sete dias sem açúcar, a dois. */
+/* Metade da Laranja · um desafio a dois, um gomo por dia. */
 'use strict';
-const VERSAO = '1.0.0', CHAVE = 'laranja.v1', DIAS = 7;
-/* Açúcar por porção, em gramas. 1, 2, 4 e 5: rótulos lidos em 30/12/2026 (Open Food Facts e fabricante). 3: rótulo, 2,2 g por
-   colher. 6 e 7: médias do estudo do Idec (néctar 9,9 g/100 ml; biscoito recheado 28,7 g/100 g). */
-const PALPITES = [
-  { q: 'uma lata de refrigerante de cola, 350 ml', g: 37, f: 'rótulo de uma marca conhecida' },
-  { q: 'uma caixinha de achocolatado, 200 ml', g: 24, f: 'rótulo de uma marca conhecida' },
-  { q: 'cinco colheres de sopa de ketchup', g: 11, f: 'rótulo de uma marca conhecida' },
-  { q: 'uma lata de energético, 250 ml', g: 27, f: 'site do fabricante' },
-  { q: 'duas colheres de sopa de leite condensado', g: 22, f: 'rótulo de uma marca conhecida' },
-  { q: 'uma caixinha de néctar de fruta, 200 ml', g: 20, f: 'média de um estudo do Idec' },
-  { q: 'um pacote de biscoito recheado, 140 g', g: 40, f: 'média de um estudo do Idec' },
-];
-const REGRAS = { adicionado: 'açúcar, doces e refrigerante', adocante: 'açúcar, doces e adoçante' };
-const FORCAS = ['Aguenta firme', 'Bebe uma água', 'Come uma fruta', 'Bora caminhar?', 'Tô com você'];
+const VERSAO = '1.1.0', CHAVE = 'laranja.v1';
 
 /* ---------- datas, sempre no fuso do aparelho ---------- */
 const APP = { agora: () => Date.now() };
@@ -47,23 +34,33 @@ const outro = l => l === 'a' ? 'b' : 'a';
 const nome = l => est.com['n' + l], eu = () => est[est.lado], par = () => est[outro(est.lado)];
 const diaN = () => entre(est.com.ini, hoje()) + 1;           // 1 a 7 na semana; menor que 1 antes; maior que 7 depois
 const dataDo = n => mais(est.com.ini, n - 1);
-const marca = (l, n) => { const m = (est[l].d || {})[dataDo(n)]; return m ? m.v : null; };
-const palpite = (l, n) => { const p = (est[l].p || {})[dataDo(n)]; return p ? p.v : null; };
-const gomos = l => { let c = 0; for (let n = 1; n <= DIAS; n++) if (marca(l, n) === 1) c++; return c; };
-/* quem chegou mais perto leva; empate vale para os dois */
-function acertos(l) { let c = 0; if (est.com.sem === 1) for (let n = 1; n <= DIAS; n++) { const x = palpite(l, n), y = palpite(outro(l), n), g = PALPITES[n - 1].g; if (x != null && y != null && Math.abs(x - g) <= Math.abs(y - g)) c++; } return c; }
+const dias = () => est.com.dias, pag = n => Math.ceil(n / 7), paginas = () => pag(dias()), naPagina = p => Math.min(7, dias() - (p - 1) * 7);
+const tipo = () => DESAFIOS[est.com.tipo], oDesafio = c => c.tipo === 'outro' ? c.txt : DESAFIOS[c.tipo].t;
+/* a marca guarda o número do desafio e a data: desafio novo começa limpo, mesmo no mesmo dia */
+const chaveDo = n => est.com.sem + '|' + dataDo(n);
+const marca = (l, n) => { const m = (est[l].d || {})[chaveDo(n)]; return m ? m.v : null; };
+const palpite = (l, n) => (est[l].p || {})[chaveDo(n)] || null;
+/* no primeiro desafio sem açúcar, os 7 primeiros palpites são de açúcar; no resto, a pergunta é sobre o par */
+const deAcucar = n => est.com.tipo === 'acucar' && !est.com.sg && n <= PALPITES.length;
+const dupla = n => DUPLAS[(est.com.q0 + n - 1) % DUPLAS.length];
+const gomos = (l, de = 1, ate = dias()) => { let c = 0; for (let n = de; n <= ate; n++) if (marca(l, n) === 1) c++; return c; };
+/* açúcar: quem chegou mais perto leva, empate vale para os dois; dupla: vale acertar a resposta do par */
+function ganhou(l, n) { const x = palpite(l, n), y = palpite(outro(l), n); if (!x || !y) return false; return deAcucar(n) ? Math.abs(x.v - PALPITES[n - 1].g) <= Math.abs(y.v - PALPITES[n - 1].g) : x.c === y.v; }
+const acertos = l => { let c = 0; for (let n = 1; n <= dias(); n++) if (ganhou(l, n)) c++; return c; };
 
 /* ---------- o que vem do outro celular é conferido antes de entrar ---------- */
 const S = (v, m) => typeof v === 'string' ? v.slice(0, m) : '', T = v => Number.isFinite(v) ? Math.min(v, Date.now() + 864e5) : 0;
-const DATA = /^\d{4}-\d{2}-\d{2}$/;
-function limparPessoa(o) {
-  o = o && typeof o === 'object' ? o : {}; const r = { d: {}, p: {} }, corte = Date.now() - 40 * 864e5;
-  for (const k of ['d', 'p']) for (const [q, m] of Object.entries(o[k] || {}).slice(0, 60)) if (DATA.test(q) && m && Number.isFinite(m.v) && data(q) > corte) r[k][q] = { v: k === 'd' ? (m.v ? 1 : 0) : Math.max(0, Math.min(60, Math.round(m.v))), t: T(m.t) };
+const DATA = /^\d{4}-\d{2}-\d{2}$/, MARCA = /^(\d{1,4})\|\d{4}-\d{2}-\d{2}$/;
+/* só passa o que é do desafio de agora: o documento fica pequeno */
+function limparPessoa(o, sem = est.com ? est.com.sem : 1) {
+  o = o && typeof o === 'object' ? o : {}; const r = { d: {}, p: {} };
+  for (const k of ['d', 'p']) for (const [q, m] of Object.entries(o[k] || {}).slice(0, 90)) { const c = MARCA.exec(q); if (!c || +c[1] !== sem || !m || !Number.isFinite(m.v)) continue; r[k][q] = { v: k === 'd' ? (m.v ? 1 : 0) : Math.max(0, Math.min(60, Math.round(m.v))), t: T(m.t) }; if (k === 'p' && Number.isFinite(m.c)) r.p[q].c = m.c ? 1 : 0; }
   if (o.ok) r.ok = T(o.ok); if (o.vont) r.vont = { on: !!o.vont.on, t: T(o.vont.t) }; if (o.resp) r.resp = { x: S(o.resp.x, 80), t: T(o.resp.t) }; return r;
 }
 function limparCom(o) {
   if (!o || !DATA.test(o.ini)) return null;
-  return { na: S(o.na, 20) || 'Pessoa 1', nb: S(o.nb, 20) || 'Pessoa 2', ini: o.ini, regra: REGRAS[o.regra] ? o.regra : 'adicionado', premio: S(o.premio, 60), sem: Number.isInteger(o.sem) && o.sem > 0 ? o.sem : 1, t: T(o.t) };
+  const int = (v, z) => Number.isInteger(v) && v >= z && v < 1e4 ? v : z, t = DESAFIOS[o.tipo] ? o.tipo : 'outro';
+  return { na: S(o.na, 20) || 'Pessoa 1', nb: S(o.nb, 20) || 'Pessoa 2', ini: o.ini, tipo: t, txt: S(o.txt, 40) || 'no nosso desafio', dias: PERIODOS[o.dias] ? o.dias : 7, regra: S(o.regra, 80), premio: S(o.premio, 60), sem: int(o.sem, 1), q0: int(o.q0, 0), sg: !!o.sg, t: T(o.t) };
 }
 function juntar(x, y) {
   x = limparPessoa(x); y = limparPessoa(y); const r = { d: { ...x.d }, p: { ...x.p } };
@@ -110,57 +107,68 @@ const lerLink = s => { const m = /#s=([A-Za-z0-9_-]{43})&l=([ab])/.exec(s || '')
 async function abrirConvite(c) {
   if (c.seg === est.seg) { endereco(); pintar(); return; }
   convite = { ...c, estado: 'lendo' }; pintar();
-  try { const n = await NUVEM.ler(c.seg), com = n && limparCom(n.com); convite = com ? { ...c, estado: 'ok', com, a: limparPessoa(n.a), b: limparPessoa(n.b) } : { ...c, estado: 'sumiu' }; }
+  try { const n = await NUVEM.ler(c.seg), com = n && limparCom(n.com); convite = com ? { ...c, estado: 'ok', com, a: limparPessoa(n.a, com.sem), b: limparPessoa(n.b, com.sem) } : { ...c, estado: 'sumiu' }; }
   catch { convite = { ...c, estado: 'falhou' }; } pintar();
 }
 function topar() {
   const c = convite; convite = null; est = { ...ZERO(), seg: c.seg, lado: c.lado, criado: true, com: c.com, a: c.a, b: c.b };
   if (!eu().ok) eu().ok = APP.agora(); foco = ''; endereco(); sujar(est.lado);
 }
-const textoConvite = () => `${nome(outro(est.lado))}, topa passar 7 dias sem açúcar comigo? Começa ${porExtenso(est.com.ini)}. O seu lado da laranja está aqui: ${linkDe(outro(est.lado))}`;
+const textoConvite = () => `${nome(outro(est.lado))}, topa passar ${PERIODOS[dias()]} ${oDesafio(est.com)} comigo? Começa ${porExtenso(est.com.ini)}. O seu lado da laranja está aqui: ${linkDe(outro(est.lado))}`;
 const zap = t => 'https://wa.me/?text=' + encodeURIComponent(t);
 
-/* ---------- a laranja: a metade esquerda é de um, a direita é do outro, um gomo por dia, de cima para baixo ---------- */
-const R1 = 26, R2 = 168, PASSO = Math.PI / DIAS;
+/* ---------- a laranja: a metade esquerda é de um, a direita é do outro, um gomo por dia, uma laranja por semana ---------- */
+const R1 = 26, R2 = 168;
 const ponto = (r, a) => [200 + r * Math.sin(a), 200 - r * Math.cos(a)].map(v => v.toFixed(1)).join(' ');
-function gomoPath(n, s) { // s = -1 esquerda, 1 direita
+function gomoPath(n, s, PASSO) { // s = -1 esquerda, 1 direita
   const a0 = (n - 1) * PASSO, a1 = n * PASSO, meio = (a0 + a1) / 2, f = 7 / R2, i = r => Math.min(PASSO * .36, 7 / r);
   return `M${ponto(R1 + 8, s * meio)} L${ponto(R2 - 14, s * (a0 + i(R2 - 14)))} Q${ponto(R2, s * (a0 + f))} ${ponto(R2, s * (a0 + f * 2.6))} A${R2} ${R2} 0 0 ${s > 0 ? 1 : 0} ${ponto(R2, s * (a1 - f * 2.6))} Q${ponto(R2, s * (a1 - f))} ${ponto(R2 - 14, s * (a1 - i(R2 - 14)))}Z`;
 }
-function polpa(n, s, l) { // as bolsinhas de suco, sempre no mesmo lugar para o mesmo gomo
+function polpa(n, s, l, PASSO) { // as bolsinhas de suco, sempre no mesmo lugar para o mesmo gomo
   const g = svg('g', { class: 'polpa' }); let x = n * 97 + (l === 'a' ? 13 : 71); const al = () => (x = (x * 16807) % 2147483647) / 2147483647;
   const a0 = (n - 1) * PASSO, a1 = n * PASSO;
-  for (let i = 0; i < 17; i++) { const r = 58 + al() * 88, m = 11 / r, a = s * (a0 + m + al() * (PASSO - 2 * m)), c = 9 + al() * 11; g.append(svg('path', { d: `M${ponto(r, a)} L${ponto(r + c, a + (al() - .5) * .05)}` })); }
+  for (let i = 0; i < 17 * PASSO * 7 / Math.PI; i++) { const r = 58 + al() * 88, m = 11 / r, a = s * (a0 + m + al() * (PASSO - 2 * m)), c = 9 + al() * 11; g.append(svg('path', { d: `M${ponto(r, a)} L${ponto(r + c, a + (al() - .5) * .05)}` })); }
   return g;
 }
-let laranja = null;
-function criarLaranja() {
-  const raiz = svg('svg', { viewBox: '0 0 400 400', class: 'laranja', role: 'group', 'aria-label': 'Os 14 gomos da semana' }), gs = {};
+const laranjas = {};
+function criarLaranja(k) { // k gomos em cada metade
+  const PASSO = Math.PI / k;
+  const raiz = svg('svg', { viewBox: '0 0 400 400', class: 'laranja', role: 'group', 'aria-label': 'Os gomos' }), gs = {}, num = {}, atual = { de: 0 };
   for (const l of ['a', 'b']) {
     const s = l === 'a' ? -1 : 1, m = svg('g', { class: 'metade m-' + l }), arco = r => `M200 ${200 - r} A${r} ${r} 0 0 ${s > 0 ? 1 : 0} 200 ${200 + r}Z`;
     m.append(svg('path', { d: arco(194), class: 'casca' }), svg('path', { d: arco(181), class: 'branco' }));
-    for (let n = 1; n <= DIAS; n++) {
-      const d = gomoPath(n, s), meio = s * (n - .5) * PASSO, [tx, ty] = ponto(138, meio).split(' ');
-      const g = svg('g', { class: 'gomo', role: 'button', tabindex: '0' }, svg('path', { d, class: 'vazio' }), svg('g', { class: 'suco' }, svg('path', { d }), polpa(n, s, l)), svg('path', { d, class: 'borda' }));
-      const t = svg('text', { x: tx, y: +ty + 7.5, 'text-anchor': 'middle' }); t.textContent = n; g.append(t);
-      const ir = () => { if (est.com) { foco = String(n); pintar(); } };
+    for (let n = 1; n <= k; n++) {
+      const d = gomoPath(n, s, PASSO), meio = s * (n - .5) * PASSO, [tx, ty] = ponto(138, meio).split(' ');
+      const g = svg('g', { class: 'gomo', role: 'button', tabindex: '0' }, svg('path', { d, class: 'vazio' }), svg('g', { class: 'suco' }, svg('path', { d }), polpa(n, s, l, PASSO)), svg('path', { d, class: 'borda' }));
+      const t = svg('text', { x: tx, y: +ty + 7.5, 'text-anchor': 'middle' }); num[l + n] = t; g.append(t);
+      const ir = () => { if (est.com) { foco = String(atual.de + n); pintar(); } };
       g.addEventListener('click', ir); g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ir(); } });
       m.append(g); gs[l + n] = g;
     }
     raiz.append(m);
   }
-  return { raiz, gs };
+  return { raiz, gs, num, atual };
 }
-function pintarLaranja(sel) {
-  laranja ||= criarLaranja(); const { raiz, gs } = laranja, solta = !est.com; let cheios = 0;
-  raiz.setAttribute('role', solta ? 'img' : 'group'); raiz.setAttribute('aria-label', solta ? 'Uma laranja cortada ao meio' : 'Os 14 gomos da semana');
-  for (const l of ['a', 'b']) for (let n = 1; n <= DIAS; n++) {
-    const g = gs[l + n], v = solta ? (l === 'a' ? 1 : null) : marca(l, n); if (v === 1) cheios++;
+function pintarLaranja(sel, p = 1) {
+  const solta = !est.com, k = solta ? 7 : naPagina(p), { raiz, gs, num, atual } = laranjas[k] ||= criarLaranja(k), de = (p - 1) * 7; let cheios = 0; atual.de = de;
+  raiz.setAttribute('role', solta ? 'img' : 'group'); raiz.setAttribute('aria-label', solta ? 'Uma laranja cortada ao meio' : `Os gomos, do dia ${de + 1} ao dia ${de + k}`);
+  for (const l of ['a', 'b']) for (let i = 1; i <= k; i++) {
+    const n = de + i, g = gs[l + i], v = solta ? (l === 'a' ? 1 : null) : marca(l, n); if (v === 1) cheios++; num[l + i].textContent = n;
     g.classList.toggle('cheio', v === 1); g.classList.toggle('seco', v === 0); g.classList.toggle('sel', !solta && sel === n); g.classList.toggle('hoje', !solta && diaN() === n && v == null);
-    if (solta) { g.removeAttribute('role'); g.removeAttribute('tabindex'); g.removeAttribute('aria-label'); }
-    else { g.setAttribute('role', 'button'); g.setAttribute('tabindex', '0'); g.setAttribute('aria-label', `Dia ${n}, ${semana(dataDo(n))}, ${nome(l)}: ${v === 1 ? 'sem açúcar' : v === 0 ? 'escorregou' : n > diaN() ? 'ainda não chegou' : 'sem marcar'}`); g.setAttribute('aria-pressed', String(sel === n)); }
+    if (solta) { g.removeAttribute('role'); g.removeAttribute('tabindex'); g.removeAttribute('aria-label'); g.removeAttribute('aria-pressed'); }
+    else { g.setAttribute('role', 'button'); g.setAttribute('tabindex', '0'); g.setAttribute('aria-label', `Dia ${n}, ${semana(dataDo(n))}, ${nome(l)}: ${v === 1 ? 'cumpriu' : v === 0 ? 'escorregou' : n > diaN() ? 'ainda não chegou' : 'sem marcar'}`); g.setAttribute('aria-pressed', String(sel === n)); }
   }
-  raiz.classList.toggle('inteira', cheios === 14); return raiz;
+  raiz.classList.toggle('inteira', cheios === k * 2); return raiz;
+}
+/* as outras semanas, em miniatura */
+function caixote(p) {
+  if (paginas() < 2) return null;
+  return el('div.caixote', { role: 'group', 'aria-label': 'Semanas' }, [...Array(paginas()).keys()].map(i => {
+    const q = i + 1, de = i * 7, s = svg('svg', { viewBox: '0 0 400 400', 'aria-hidden': 'true' }), P = Math.PI / 7;
+    for (const l of ['a', 'b']) { const g = svg('g', { class: 'm-' + l }), z = l === 'a' ? 0 : 1, arco = r => `M200 ${200 - r} A${r} ${r} 0 0 ${z} 200 ${200 + r}Z`; g.append(svg('path', { d: arco(196), class: 'casca' }), svg('path', { d: arco(172), class: 'branco' })); for (let n = 1; n <= 7; n++) { const v = marca(l, de + n); g.append(svg('path', { d: gomoPath(n, z ? 1 : -1, P), class: v === 1 ? 'mini-cheio' : v === 0 ? 'mini-seco' : 'vazio' })); } s.append(g); }
+    const c = gomos('a', de + 1, de + 7) + gomos('b', de + 1, de + 7);
+    return el('button', { type: 'button', 'data-k': 'sem' + q, 'aria-pressed': String(p === q), 'aria-label': `${q}ª semana, ${c} de 14 gomos`, onclick: () => { const d = diaN(); foco = d >= 1 && d <= dias() && pag(d) === q ? '' : String(de + 1); pintar(); } }, s, el('span', {}, `${q}ª`));
+  }));
 }
 
 /* ---------- telas ---------- */
@@ -175,39 +183,44 @@ function pintar() {
 }
 let espera = false; raizApp.addEventListener('focusout', () => setTimeout(() => { if (espera) pintar(); }, 200));
 
-function frase(com, aoEnviar, botao) { // o combinado é uma frase com lacunas
+function frase(com, aoEnviar, botao, trava) { // o combinado é uma frase com lacunas
   const h = hoje(), prox = mais(h, ((8 - data(h).getDay()) % 7) || 7), c = com || { ini: prox };
   const eEu = est.com ? est.lado : 'a', dele = outro(eEu);
   const campo = (id, rotulo, dica, max, v) => el('input', { id, 'aria-label': rotulo, placeholder: dica, maxlength: String(max), autocomplete: 'off', autocapitalize: id === 'f-premio' ? 'none' : 'words', value: v || '' });
   const datas = [...Array(12).keys()].map(i => mais(h, i)); if (!datas.includes(c.ini)) datas.unshift(c.ini);
-  const quando = el('select', { id: 'f-ini', 'aria-label': 'Dia de começar' }, datas.map(d => el('option', { value: d, selected: d === c.ini }, d === h ? 'hoje' : d === mais(h, 1) ? 'amanhã' : porExtenso(d))));
-  const regra = el('select', { id: 'f-regra', 'aria-label': 'O que fica de fora' }, Object.entries(REGRAS).map(([k, t]) => el('option', { value: k, selected: k === c.regra }, t)));
+  const lista = (id, rotulo, ops, v, mais) => el('select', { id, 'aria-label': rotulo, ...mais }, ops.map(([k, t]) => el('option', { value: k, selected: k === String(v) }, t)));
+  const quando = lista('f-ini', 'Dia de começar', datas.map(d => [d, d === h ? 'hoje' : d === mais(h, 1) ? 'amanhã' : porExtenso(d)]), c.ini);
+  const periodo = lista('f-dias', 'Quanto tempo', Object.entries(PERIODOS), c.dias || 7, { onchange: () => premiar() });
+  const txt = campo('f-txt', 'O desafio de vocês', 'sem reclamar, por exemplo', 40, c.tipo === 'outro' ? c.txt : ''), regra = campo('f-regra', 'O que vale', 'o que conta como dia cumprido', 80, com ? c.regra : DESAFIOS.acucar.r), nota = el('p.nota');
+  let antes = c.tipo || 'acucar'; const qual = lista('f-tipo', 'O desafio', Object.entries(DESAFIOS).map(([k, d]) => [k, d.t]), antes, { onchange: () => { if (!regra.value.trim() || regra.value === DESAFIOS[antes].r) regra.value = DESAFIOS[qual.value].r; antes = qual.value; arrumar(); } });
+  const arrumar = () => { linhaTxt.hidden = qual.value !== 'outro'; nota.textContent = DESAFIOS[qual.value].nota || ''; nota.hidden = !nota.textContent; };
+  const linhaTxt = el('p', {}, 'O nosso é ', txt), inteira = el('span'), premiar = () => { const k = Math.ceil(periodo.value / 7); inteira.textContent = k > 1 ? `as ${k} laranjas inteiras` : 'a laranja inteira'; };
   const form = el('form.frase', { novalidate: true, onsubmit: e => {
     e.preventDefault(); const v = id => $(id).value.trim();
-    for (const [id, t] of [['f-eu', 'Falta o seu nome.'], ['f-par', 'Falta o nome de quem vai com você.'], ['f-premio', 'Falta o prêmio. O que vocês ganham com a laranja inteira?']]) if (!v(id)) { avisar(t); $(id).focus(); return; }
-    document.activeElement.blur(); aoEnviar({ ['n' + eEu]: v('f-eu'), ['n' + dele]: v('f-par'), ini: quando.value, regra: regra.value, premio: v('f-premio') });
+    for (const [id, t] of [['f-eu', 'Falta o seu nome.'], ['f-par', 'Falta o nome de quem vai com você.'], ['f-txt', 'Falta dizer qual é o desafio.'], ['f-regra', 'Falta dizer o que vale.'], ['f-premio', 'Falta o prêmio. O que vocês ganham no fim?']]) if (!v(id) && (id !== 'f-txt' || qual.value === 'outro')) { avisar(t); $(id).focus(); return; }
+    document.activeElement.blur(); aoEnviar({ ['n' + eEu]: v('f-eu'), ['n' + dele]: v('f-par'), ini: quando.value, dias: +periodo.value, tipo: qual.value, txt: v('f-txt'), regra: v('f-regra'), premio: v('f-premio') });
   } },
-    el('p', {}, 'Eu sou ', campo('f-eu', 'Seu nome', 'seu nome', 20, com && c['n' + eEu]), ' e vou passar 7 dias sem açúcar com ', campo('f-par', 'Nome de quem vai com você', 'nome do seu par', 20, com && c['n' + dele]), '.'),
-    el('p', {}, 'Começa ', quando, '.'), el('p', {}, 'Ficam de fora ', regra), el('p', {}, 'Fruta pode.'),
-    el('p', {}, 'Com a laranja inteira, a gente ganha ', campo('f-premio', 'O prêmio de vocês', 'um jantar, um passeio…', 60, c.premio)),
+    el('p', {}, 'Eu sou ', campo('f-eu', 'Seu nome', 'seu nome', 20, com && c['n' + eEu]), ' e vou passar ', periodo, ' ', qual, ' com ', campo('f-par', 'Nome de quem vai com você', 'nome do seu par', 20, com && c['n' + dele])),
+    linhaTxt, el('p', {}, 'Vale assim: ', regra), nota, el('p', {}, 'Começa ', quando),
+    el('p', {}, 'Com ', inteira, ', a gente ganha ', campo('f-premio', 'O prêmio de vocês', 'um jantar, um passeio…', 60, c.premio)),
     el('button.forte', { type: 'submit' }, botao));
-  return form;
+  arrumar(); premiar(); if (trava) qual.disabled = true; return form;
 }
 const topo = (t, ...d) => el('header', {}, el('h1', {}, t), ...d);
 
 function telaInicio() {
   return [el('div.palco', {}, pintarLaranja(0)), el('div.lado.inicio', {},
-    topo('Metade da Laranja'), el('p.sub', {}, 'Cada dia sem açúcar enche um gomo. A sua metade é sua, a outra é do seu par.'),
+    topo('Metade da Laranja'), el('p.sub', {}, 'Um desafio a dois. Cada dia cumprido enche um gomo: metade da laranja é sua, a outra é do seu par.'),
     frase(null, f => {
-      est = { ...ZERO(), seg: NUVEM.novoSegredo(), lado: 'a', com: { ...f, sem: 1, t: APP.agora() }, a: { d: {}, p: {}, ok: APP.agora() }, b: {} }; foco = ''; endereco(); sujar('com', 'a'); scrollTo(0, 0); janelaConvite();
+      est = { ...ZERO(), seg: NUVEM.novoSegredo(), lado: 'a', com: { ...f, sem: 1, q0: 0, sg: false, t: APP.agora() }, a: { d: {}, p: {}, ok: APP.agora() }, b: {} }; foco = ''; endereco(); sujar('com', 'a'); scrollTo(0, 0); janelaConvite();
     }, 'Criar o desafio'),
     el('button.leve', { type: 'button', onclick: janelaLink }, 'Recebi um convite'))];
 }
 function telaConvite() {
   const c = convite, volta = t => el('button.leve', { type: 'button', onclick: () => { convite = null; endereco(); pintar(); } }, t);
   const corpo = c.estado === 'ok' ? [topo(`${c.com['n' + outro(c.lado)]} chamou você`),
-    el('p.sub', {}, `${c.com['n' + c.lado]}, são 7 dias sem açúcar, a dois. Começa ${porExtenso(c.com.ini)}. Ficam de fora ${REGRAS[c.com.regra]}. Fruta pode.`),
-    el('p.sub', {}, `Com a laranja inteira, vocês ganham ${c.com.premio}.`),
+    el('p.sub', {}, `${c.com['n' + c.lado]}, são ${PERIODOS[c.com.dias]} ${oDesafio(c.com)}, a dois. Começa ${porExtenso(c.com.ini)}.`), c.com.regra && el('p.sub', {}, `Vale assim: ${c.com.regra}.`),
+    el('p.sub', {}, `No fim, com tudo cheio, vocês ganham ${c.com.premio}.`),
     est.seg && el('p.sub', {}, 'Este convite toma o lugar do desafio que está neste celular.'),
     el('button.forte', { type: 'button', onclick: topar }, 'Topo'), est.seg && volta('Ficar no meu desafio')]
     : c.estado === 'lendo' ? [topo('Abrindo o convite…')]
@@ -218,12 +231,12 @@ function telaConvite() {
 }
 
 function telaSemana() {
-  const d = diaN(), n = foco ? +foco : Math.max(1, Math.min(DIAS, d));
-  const titulo = d < 1 ? (d === 0 ? 'Começa amanhã' : `Faltam ${1 - d} dias`) : d > DIAS ? 'Fim da semana' : `Dia ${d} de 7`;
-  const placar = l => el('div.p-' + l, {}, el('b', {}, nome(l)), el('span', {}, `${gomos(l)} ${gomos(l) === 1 ? 'gomo' : 'gomos'}`), est.com.sem === 1 && el('span', {}, `${acertos(l)} ${acertos(l) === 1 ? 'palpite' : 'palpites'}`));
-  const lado = el('div.lado', {}, el('p', { id: 'conexao', hidden: true }), faixaVontade(), d > DIAS && !foco ? fim() : d < 1 && !foco ? antes() : painelDia(n, d));
-  return [el('div.palco', {}, topo(titulo, el('button.leve', { type: 'button', 'data-k': 'comb', onclick: janelaCombinado }, 'Combinado')), pintarLaranja(foco || (d >= 1 && d <= DIAS) ? n : 0), el('div.placar', {}, placar('a'), placar('b'))),
-    lado, d >= 1 && d <= DIAS && !vontadeViva(eu()) ? el('div.pe', {}, el('button.vontade', { type: 'button', 'data-k': 'vont', onclick: janelaVontade }, 'Bateu vontade de doce')) : ''];
+  const d = diaN(), n = foco ? +foco : Math.max(1, Math.min(dias(), d)), p = pag(n);
+  const titulo = d < 1 ? (d === 0 ? 'Começa amanhã' : `Faltam ${1 - d} dias`) : d > dias() ? 'Fim do desafio' : `Dia ${d} de ${dias()}`;
+  const placar = l => el('div.p-' + l, {}, el('b', {}, nome(l)), el('span', {}, `${gomos(l)} ${gomos(l) === 1 ? 'gomo' : 'gomos'}`), el('span', {}, `${acertos(l)} ${acertos(l) === 1 ? 'palpite' : 'palpites'}`));
+  const lado = el('div.lado', {}, el('p', { id: 'conexao', hidden: true }), faixaVontade(), d > dias() && !foco ? fim() : d < 1 && !foco ? antes() : painelDia(n, d));
+  return [el('div.palco', {}, topo(titulo, el('button.leve', { type: 'button', 'data-k': 'comb', onclick: janelaCombinado }, 'Combinado')), el('p.qual', {}, maiuscula(oDesafio(est.com))), pintarLaranja(foco || (d >= 1 && d <= dias()) ? n : 0, p), caixote(p), el('div.placar', {}, placar('a'), placar('b'))),
+    lado, d >= 1 && d <= dias() && !vontadeViva(eu()) ? el('div.pe', {}, el('button.vontade', { type: 'button', 'data-k': 'vont', onclick: janelaVontade }, tipo().v)) : ''];
 }
 function antes() {
   const falta = !par().ok, o = nome(outro(est.lado));
@@ -232,29 +245,29 @@ function antes() {
     falta && el('button.forte', { type: 'button', 'data-k': 'conv', onclick: janelaConvite }, 'Mandar o convite'));
 }
 function fim() {
-  const t = gomos('a') + gomos('b');
-  return el('section', {}, el('h2', {}, t === 14 ? 'A laranja está inteira' : `${t} de 14 gomos`),
-    el('p', {}, t === 14 ? `Sete dias, os dois. O prêmio é de vocês: ${est.com.premio}.` : `Faltou marcar algum dia? Toque no gomo e acerte. O prêmio combinado era com a laranja inteira: ${est.com.premio}.`),
-    el('button.forte', { type: 'button', 'data-k': 'outra', onclick: () => janelaCombinado(null, true) }, 'Começar outra semana'));
+  const t = gomos('a') + gomos('b'), max = dias() * 2, k = paginas();
+  return el('section', {}, el('h2', {}, t === max ? (k > 1 ? `As ${k} laranjas estão inteiras` : 'A laranja está inteira') : `${t} de ${max} gomos`),
+    el('p', {}, t === max ? `${PERIODOS[dias()][0].toUpperCase() + PERIODOS[dias()].slice(1)}, os dois. O prêmio é de vocês: ${est.com.premio}.` : `Faltou marcar algum dia? Toque no gomo e acerte. O prêmio combinado era com tudo cheio: ${est.com.premio}.`),
+    el('button.forte', { type: 'button', 'data-k': 'outra', onclick: () => janelaCombinado(null, true) }, 'Começar outro desafio'));
 }
 function painelDia(n, d) {
-  const q = dataDo(n), o = outro(est.lado), minha = marca(est.lado, n), dele = marca(o, n), h = n === d;
+  const q = dataDo(n), ch = chaveDo(n), T0 = tipo(), o = outro(est.lado), minha = marca(est.lado, n), dele = marca(o, n), h = n === d;
   if (n > d) return el('section', {}, el('h2', {}, `Dia ${n}, ${semana(q)}`), el('p', {}, 'Este gomo ainda não chegou.'), voltaHoje(d));
-  const por = v => () => { const m = eu(); m.d = { ...m.d, [q]: { v, t: APP.agora() } }; sujar(est.lado); };
-  const frasePar = !par().ok ? `${nome(o)} ainda não topou o convite.` : dele === 1 ? `${nome(o)} ficou sem açúcar.` : dele === 0 ? `${nome(o)} escorregou. Um carinho ajuda.` : `${nome(o)} ainda não marcou.`;
+  const por = v => () => { const m = eu(); m.d = { ...m.d, [ch]: { v, t: APP.agora() } }; sujar(est.lado); };
+  const frasePar = !par().ok ? `${nome(o)} ainda não topou o convite.` : dele === 1 ? `${nome(o)} ${T0.q}.` : dele === 0 ? `${nome(o)} escorregou. Um carinho ajuda.` : `${nome(o)} ainda não marcou.`;
   const fala = minha === 1 ? (dele === 1 ? 'Dia completo, os dois.' : 'Seu gomo está cheio.') : minha === 0 ? 'Acontece. O próximo gomo ainda está inteiro.' : '';
-  return el('section', {}, el('h2', {}, h ? 'Hoje você ficou sem açúcar?' : `${maiuscula(semana(q))}: ficou sem açúcar?`),
-    el('div.par', { role: 'group', 'aria-label': 'Seu dia' }, el('button.sim', { type: 'button', 'data-k': 'sim', 'aria-pressed': String(minha === 1), onclick: por(1) }, 'Fiquei sem'), el('button.nao', { type: 'button', 'data-k': 'nao', 'aria-pressed': String(minha === 0), onclick: por(0) }, 'Escorreguei')),
+  return el('section', {}, el('h2', {}, h ? `Hoje você ${T0.q}?` : `${maiuscula(semana(q))}, dia ${n}: ${T0.q}?`), est.com.regra && el('p.sub', {}, `Vale assim: ${est.com.regra}.`),
+    el('div.par', { role: 'group', 'aria-label': 'Seu dia' }, el('button.sim', { type: 'button', 'data-k': 'sim', 'aria-pressed': String(minha === 1), onclick: por(1) }, T0.sim), el('button.nao', { type: 'button', 'data-k': 'nao', 'aria-pressed': String(minha === 0), onclick: por(0) }, 'Escorreguei')),
     el('p', {}, [fala, minha === 1 && dele === 1 ? '' : frasePar].filter(Boolean).join(' ')), !par().ok && el('button.leve', { type: 'button', 'data-k': 'conv', onclick: janelaConvite }, 'Mandar o convite'),
-    est.com.sem === 1 && blocoPalpite(n, q, o), !h && voltaHoje(d));
+    deAcucar(n) ? blocoPalpite(n, ch, o) : blocoDupla(n, ch, o), !h && voltaHoje(d));
 }
-const voltaHoje = d => el('button.leve', { type: 'button', 'data-k': 'volta', onclick: () => { foco = ''; pintar(); } }, d >= 1 && d <= DIAS ? 'Voltar para hoje' : 'Voltar');
+const voltaHoje = d => el('button.leve', { type: 'button', 'data-k': 'volta', onclick: () => { foco = ''; pintar(); } }, d >= 1 && d <= dias() ? 'Voltar para hoje' : 'Voltar');
 
 /* ---------- palpite: cada cubo de açúcar vale 5 g ---------- */
 const mexendo = {};
 function cubos(g) { return el('div.cubos', { 'aria-hidden': 'true' }, [...Array(12).keys()].map(i => { const c = el('i'), v = Math.max(0, Math.min(1, (g - i * 5) / 5)); c.style.setProperty('--v', v); return c; })); }
 function blocoPalpite(n, q, o) {
-  const P = PALPITES[n - 1], meu = palpite(est.lado, n), dele = palpite(o, n), cab = [el('h3', {}, 'Palpite do dia'), el('p', {}, `Quanto açúcar tem em ${P.q}?`)];
+  const P = PALPITES[n - 1], pm = palpite(est.lado, n), pd = palpite(o, n), meu = pm && pm.v, dele = pd && pd.v, cab = [el('h3', {}, 'Palpite do dia'), el('p', {}, `Quanto açúcar tem em ${P.q}?`)];
   if (meu == null) {
     let v = mexendo[q] ?? 15; const cx = el('div'); cx.append(cubos(v)); const bt = el('button.forte', { type: 'button', 'data-k': 'cravar', onclick: () => { const m = eu(); m.p = { ...m.p, [q]: { v, t: APP.agora() } }; sujar(est.lado); } }, `Cravar ${v} g`);
     const r = el('input', { type: 'range', min: '0', max: '60', step: '1', value: String(v), 'data-k': 'range', 'aria-label': 'Seu palpite em gramas', 'aria-valuetext': `${v} gramas`, oninput: e => { v = mexendo[q] = +e.target.value; cx.replaceChildren(cubos(v)); bt.textContent = `Cravar ${v} g`; r.setAttribute('aria-valuetext', `${v} gramas`); } });
@@ -265,19 +278,30 @@ function blocoPalpite(n, q, o) {
   return el('div.palpite', {}, cab, cubos(P.g), el('p', {}, el('b', {}, `${P.g} g. `), `Você disse ${meu}, ${nome(o)} disse ${dele}. `, x === y ? 'Empate, ponto para os dois.' : x < y ? 'O ponto é seu.' : `O ponto é de ${nome(o)}.`), el('p.nota', {}, `Fonte: ${P.f}. Cada cubo vale 5 g.`));
 }
 
-/* ---------- bateu vontade ---------- */
+function blocoDupla(n, q, o) {
+  const [per, ...op] = dupla(n), meu = palpite(est.lado, n), dele = palpite(o, n), N = nome(o), cab = [el('h3', {}, 'Vocês se conhecem?'), el('p', {}, per)];
+  if (!meu) {
+    const m = mexendo[q] ||= {}, linha = (k, rotulo) => el('div', {}, el('p.nota', { id: 'r-' + k }, rotulo), el('div.par', { role: 'group', 'aria-labelledby': 'r-' + k }, op.map((t, i) => el('button', { type: 'button', 'data-k': k + i, 'aria-pressed': String(m[k] === i), onclick: () => { m[k] = i; pintar(); } }, t))));
+    return el('div.palpite', {}, cab, linha('v', 'Você prefere'), linha('c', `Seu palpite: ${N} prefere`), el('button.forte', { type: 'button', 'data-k': 'cravar', onclick: () => { if (m.v == null || m.c == null) { avisar(m.v == null ? 'Falta a sua resposta.' : `Falta o palpite sobre ${N}.`); return; } const e = eu(); e.p = { ...e.p, [q]: { v: m.v, c: m.c, t: APP.agora() } }; sujar(est.lado); } }, 'Cravar'), dele && el('p.nota', {}, `${N} já cravou. Você só vê depois do seu.`));
+  }
+  if (!dele) return el('div.palpite', {}, cab, el('p', {}, `Você respondeu ${op[meu.v].toLowerCase()} e palpitou ${op[meu.c].toLowerCase()} para ${N}. O resultado aparece quando ${N} cravar também.`));
+  const x = meu.c === dele.v, y = dele.c === meu.v;
+  return el('div.palpite', {}, cab, el('p', {}, `Você: ${op[meu.v].toLowerCase()}. ${N}: ${op[dele.v].toLowerCase()}. `, el('b', {}, x && y ? 'Os dois acertaram o palpite.' : x ? `Você acertou, ${N} errou.` : y ? `${N} acertou, você errou.` : 'Os dois erraram. Assunto para o jantar.')));
+}
+
+/* ---------- pedir uma força ---------- */
 const vontadeViva = p => p.vont && p.vont.on && APP.agora() - p.vont.t < 3 * 36e5;
 function faixaVontade() {
   const m = eu(), p = par(), o = nome(outro(est.lado)), f = [];
   if (vontadeViva(m)) f.push(el('div.faixa', {}, el('p', {}, p.resp && p.resp.t > m.vont.t ? `${o} respondeu: “${p.resp.x}”` : `Você avisou às ${hora(m.vont.t)}. Quando ${o} abrir o app, vai ver.`), el('button.leve', { type: 'button', 'data-k': 'passou', onclick: () => { eu().vont = { on: false, t: APP.agora() }; sujar(est.lado); } }, 'Já passou')));
   if (vontadeViva(p)) f.push(m.resp && m.resp.t > p.vont.t ? el('div.faixa', {}, el('p', {}, `Você mandou “${m.resp.x}” para ${o}.`)) :
-    el('div.faixa', {}, el('p', {}, `Bateu vontade de doce em ${o}, às ${hora(p.vont.t)}. Mande uma força:`), el('div.fichas', {}, FORCAS.map((t, i) => el('button', { type: 'button', 'data-k': 'forca' + i, onclick: () => { eu().resp = { x: t, t: APP.agora() }; sujar(est.lado); } }, t)))));
+    el('div.faixa', {}, el('p', {}, `${tipo().em} ${o}, às ${hora(p.vont.t)}. Mande uma força:`), el('div.fichas', {}, tipo().f.map((t, i) => el('button', { type: 'button', 'data-k': 'forca' + i, onclick: () => { eu().resp = { x: t, t: APP.agora() }; sujar(est.lado); } }, t)))));
   return f.length ? el('div', {}, f) : null;
 }
 
 /* ---------- janelas ---------- */
 function janela(titulo, ...corpo) {
-  const d = el('dialog', { 'aria-label': titulo }, el('h2', {}, titulo), ...corpo.flat(), el('button.leve', { type: 'button', onclick: () => d.close() }, 'Fechar'));
+  const d = el('dialog', { 'aria-label': titulo }, el('h2', {}, titulo), ...corpo.flat().filter(Boolean), el('button.leve', { type: 'button', onclick: () => d.close() }, 'Fechar'));
   d.addEventListener('click', e => { if (e.target === d) d.close(); }); d.addEventListener('close', () => { if (d.contains($('aviso'))) document.body.append($('aviso')); d.remove(); if (espera) pintar(); }); document.body.append(d); d.showModal(); return d;
 }
 async function copiar(t) { try { await navigator.clipboard.writeText(t); avisar('Link copiado.'); } catch { avisar('Não deu para copiar. Use o WhatsApp.'); } }
@@ -292,15 +316,17 @@ function janelaLink() {
 }
 function janelaVontade() {
   const o = nome(outro(est.lado)), avisa = () => { eu().vont = { on: true, t: APP.agora() }; d.close(); sujar(est.lado); };
-  const d = janela('Bateu vontade?', el('p', {}, `Antes do doce: um copo d’água, uma fruta e dez minutos longe da cozinha. E chame ${o}.`),
-    el('a.forte', { href: zap(`${o}, bateu vontade de doce aqui. Me ajuda a segurar?`), target: '_blank', rel: 'noopener noreferrer', onclick: avisa }, `Chamar ${o} no WhatsApp`), el('button.medio', { type: 'button', onclick: avisa }, 'Avisar só no app'));
+  const d = janela(tipo().v, el('p', {}, `${tipo().dica} E chame ${o}.`),
+    el('a.forte', { href: zap(`${o}, ${tipo().pede}. Me ajuda?`), target: '_blank', rel: 'noopener noreferrer', onclick: avisa }, `Chamar ${o} no WhatsApp`), el('button.medio', { type: 'button', onclick: avisa }, 'Avisar só no app'));
 }
 function janelaCombinado(_, nova) {
-  const h = hoje(), base = nova ? { ...est.com, ini: mais(h, 1) } : est.com;
-  const d = janela(nova ? 'Outra semana' : 'O combinado', frase(base, f => {
-    d.close(); est.com = { ...est.com, ...f, sem: est.com.sem + (nova ? 1 : 0), t: APP.agora() }; foco = ''; sujar('com'); avisar(nova ? 'Laranja nova na mesa.' : 'Combinado salvo para os dois.');
-  }, nova ? 'Começar' : 'Salvar'),
-  !nova && [el('button.medio', { type: 'button', onclick: () => { d.close(); janelaConvite(); } }, `Mandar o link para ${nome(outro(est.lado))}`), el('button.medio', { type: 'button', onclick: () => copiar(linkDe(est.lado)) }, 'Copiar o meu link, para abrir em outro aparelho'),
+  const h = hoje(), base = nova ? { ...est.com, ini: mais(h, 1) } : est.com, comecou = Object.keys(eu().d || {}).length + Object.keys(par().d || {}).length > 0;
+  const d = janela(nova ? 'Outro desafio' : 'O combinado', !nova && comecou && el('p.nota', {}, 'O desafio já começou, então o tipo não muda aqui. Para mudar, toque em Trocar de desafio.'), frase(base, f => {
+    d.close(); const c = est.com; est.com = { ...c, ...f, t: APP.agora() };
+    if (nova) { Object.assign(est.com, { sem: c.sem + 1, q0: (c.q0 + c.dias) % DUPLAS.length, sg: c.sg || c.tipo === 'acucar' }); est.a = limparPessoa(est.a); est.b = limparPessoa(est.b); }
+    foco = ''; sujar('com', ...(nova ? [est.lado] : [])); avisar(nova ? 'Laranja nova na mesa.' : 'Combinado salvo para os dois.');
+  }, nova ? 'Começar' : 'Salvar', !nova && comecou),
+  !nova && [comecou && el('button.medio', { type: 'button', onclick: () => { d.close(); janelaCombinado(null, true); } }, 'Trocar de desafio'), el('button.medio', { type: 'button', onclick: () => { d.close(); janelaConvite(); } }, `Mandar o link para ${nome(outro(est.lado))}`), el('button.medio', { type: 'button', onclick: () => copiar(linkDe(est.lado)) }, 'Copiar o meu link, para abrir em outro aparelho'),
     el('button.medio', { type: 'button', onclick: () => { d.close(); janelaApagar(); } }, 'Apagar o desafio'),
     el('p.nota', {}, 'Tudo vai embaralhado para a internet, e só quem tem o link consegue ler. A proteção contra robôs é o reCAPTCHA, do Google: valem a ', el('a', { href: 'https://policies.google.com/privacy', target: '_blank', rel: 'noopener noreferrer' }, 'privacidade'), ' e os ', el('a', { href: 'https://policies.google.com/terms', target: '_blank', rel: 'noopener noreferrer' }, 'termos'), ' de lá. Versão ' + VERSAO + '.')]);
 }
