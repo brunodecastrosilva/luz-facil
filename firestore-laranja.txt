@@ -1,17 +1,19 @@
     // ---------- Metade da Laranja: um documento por casal, laranja/<sala>, com conteúdo criptografado no aparelho ----------
     // a sala é o SHA-256 de um segredo de 256 bits que só existe no link do convite: sem o link, ninguém acha nem lê.
-    // ninguém lista; cada campo é pequeno; nenhum campo a mais
+    // ninguém lista; cada campo tem tamanho máximo; nenhum campo a mais. ma e mb: metas do casal, com um ano de lembranças
     function salaLaranja(sala) { return sala.matches('^[A-Za-z0-9_-]{43}$'); }
-    function parteLaranja(d, campo) { return !(campo in d) || (d[campo] is bytes && d[campo].size() <= 6000); }
+    function parteLaranja(d, campo, max) { return !(campo in d) || (d[campo] is bytes && d[campo].size() <= max); }
     match /laranja/{sala} {
       allow get, delete: if salaLaranja(sala);
       allow create, update: if salaLaranja(sala)
-        && request.resource.data.keys().hasOnly(['esquema', 'com', 'a', 'b', 'em'])
+        && request.resource.data.keys().hasOnly(['esquema', 'com', 'a', 'b', 'ma', 'mb', 'em'])
         && request.resource.data.keys().hasAll(['esquema', 'com', 'em'])
         && request.resource.data.esquema == 1
-        && parteLaranja(request.resource.data, 'com')
-        && parteLaranja(request.resource.data, 'a')
-        && parteLaranja(request.resource.data, 'b')
+        && parteLaranja(request.resource.data, 'com', 6000)
+        && parteLaranja(request.resource.data, 'a', 6000)
+        && parteLaranja(request.resource.data, 'b', 6000)
+        && parteLaranja(request.resource.data, 'ma', 200000)
+        && parteLaranja(request.resource.data, 'mb', 200000)
         && request.resource.data.em is timestamp
         && request.resource.data.em < request.time + duration.value(1, 'd');
       allow list: if false;

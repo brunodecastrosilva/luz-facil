@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.2.0
+- Metas de casal, como ir ao cinema 12 vezes em 2027: um contador só, que qualquer um dos dois alimenta. Elas não somem quando o desafio muda.
+- Cada lançamento guarda o dia, quem lançou e uma frase para lembrar.
+- O app diz até quando vai a próxima e pergunta quando os dois lançam no mesmo dia, para não contar em dobro.
+
 ## 1.1.0
 - Dez desafios: sem açúcar, sem álcool, sem delivery, sem rede social, sem compra por impulso, mexendo o corpo, lendo, estudando, arrumando a casa e o que vocês inventarem.
 - Períodos de 3 dias a 4 semanas: um gomo por dia, uma laranja por semana.

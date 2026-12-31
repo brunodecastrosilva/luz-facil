@@ -6,7 +6,7 @@
 const NUVEM = (() => {
   const FB = { projeto: 'conta-facil-2c1f9', chave: 'AIzaSyDKdtdRernEqoaC0BQdMW8P7KiZ-UNcEN0', app: '1:862201011516:web:ce36fbe3494eabff045239', site: '6LfLExcuAAAAAFzn0nPzTgN8K7aJoALdTKvVDDqM', v: '10.12.2' };
   const erro = c => Object.assign(new Error(c), { code: c });
-  const b64 = u => btoa(String.fromCharCode(...u)), de64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); }, de64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const url64 = u => b64(u).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const txt = s => new TextEncoder().encode(s);
   const novoSegredo = () => url64(crypto.getRandomValues(new Uint8Array(32)));
@@ -46,12 +46,15 @@ const NUVEM = (() => {
     if (r.ok) return r.json(); if (r.status === 404) return null;
     throw erro(r.status === 403 ? 'recusado' : 'http');
   }
-  const CAMPOS = ['com', 'a', 'b'];
-  /* devolve null quando a sala não existe */
+  const CAMPOS = ['com', 'a', 'b', 'ma', 'mb'];
+  let visto = { sala: '', ut: '', o: null };
+  /* devolve null quando a sala não existe; pergunta primeiro só se algo mudou, para não baixar um ano de lembranças a cada olhada */
   async function ler(seg) {
-    const c = await abrirCofre(seg), d = await pedir('GET', c.sala); if (!d) return null;
+    const c = await abrirCofre(seg), so = await pedir('GET', c.sala, '&mask.fieldPaths=em'); if (!so) return null;
+    if (visto.sala === c.sala && visto.ut === so.updateTime) return visto.o;
+    const d = await pedir('GET', c.sala); if (!d) return null;
     const o = {}; for (const k of CAMPOS) if (d.fields[k]) try { o[k] = await abrir(c, k, d.fields[k].bytesValue); } catch { throw erro('formato'); }
-    return o;
+    visto = { sala: c.sala, ut: d.updateTime, o }; return o;
   }
   /* grava só os campos que mudaram: um celular nunca passa por cima da metade do outro */
   async function gravar(seg, partes, criar) {

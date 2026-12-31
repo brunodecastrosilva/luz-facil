@@ -1,6 +1,6 @@
 /* Metade da Laranja · um desafio a dois, um gomo por dia. */
 'use strict';
-const VERSAO = '1.1.0', CHAVE = 'laranja.v1';
+const VERSAO = '1.2.0', CHAVE = 'laranja.v1';
 
 /* ---------- datas, sempre no fuso do aparelho ---------- */
 const APP = { agora: () => Date.now() };
@@ -26,8 +26,8 @@ const $ = id => document.getElementById(id);
 let tAviso; function avisar(t) { const a = $('aviso'), js = document.querySelectorAll('dialog[open]'); (js[js.length - 1] || document.body).append(a); a.textContent = t; a.classList.add('on'); clearTimeout(tAviso); tAviso = setTimeout(() => a.classList.remove('on'), 4200); }
 
 /* ---------- estado ---------- */
-const ZERO = () => ({ seg: '', lado: 'a', criado: false, com: null, a: {}, b: {}, sujo: [] });
-let est = ZERO(), foco = '', convite = null, conexao = '';
+const ZERO = () => ({ seg: '', lado: 'a', criado: false, com: null, a: {}, b: {}, ma: {}, mb: {}, sujo: [] });
+let est = ZERO(), foco = '', aba = 'desafio', convite = null, conexao = '';
 const guardar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(est)); } catch { /* navegação privada */ } };
 function carregar() { try { const o = JSON.parse(localStorage.getItem(CHAVE)); if (o && o.seg && o.com) est = { ...ZERO(), ...o }; } catch { /* começa vazio */ } }
 const outro = l => l === 'a' ? 'b' : 'a';
@@ -78,26 +78,27 @@ function sincronizar() {
   return rodando = (async () => {
     try {
       const n = await NUVEM.ler(seg); if (est.seg !== seg) return;
-      if (!n && est.criado) { largar(); avisar('O desafio foi apagado no outro celular.'); return; }
-      const antes = JSON.stringify([est.com, est.a, est.b]);
+      if (!n && est.criado) { largar(); avisar('Tudo foi apagado no outro celular.'); return; }
+      const antes = JSON.stringify([est.com, est.a, est.b, est.ma, est.mb]);
       if (n) {
         const c = limparCom(n.com); if (c && !(est.sujo.includes('com') && est.com.t > c.t)) { est.com = c; est.sujo = est.sujo.filter(k => k !== 'com'); }
         est[est.lado] = juntar(eu(), n[est.lado]); est[outro(est.lado)] = limparPessoa(n[outro(est.lado)]);
+        const mm = 'm' + est.lado, mo = 'm' + outro(est.lado); est[mm] = juntarMetas(est[mm], n[mm]); est[mo] = limparMetas(n[mo]);
       }
       const vai = [...est.sujo], fotos = Object.fromEntries(vai.map(k => [k, JSON.stringify(est[k])]));
       if (vai.length) {
         const foi = await NUVEM.gravar(seg, Object.fromEntries(vai.map(k => [k, est[k]])), !est.criado); if (est.seg !== seg) return;
-        if (!foi) { largar(); avisar('O desafio foi apagado no outro celular.'); return; }
+        if (!foi) { largar(); avisar('Tudo foi apagado no outro celular.'); return; }
         est.sujo = est.sujo.filter(k => JSON.stringify(est[k]) !== fotos[k]);
       }
       est.criado = true; conexao = ''; guardar();
-      if (JSON.stringify([est.com, est.a, est.b]) !== antes) pintar(); else pintarConexao();
+      if (JSON.stringify([est.com, est.a, est.b, est.ma, est.mb]) !== antes) pintar(); else pintarConexao();
     } catch (e) { if (est.seg === seg) { conexao = e.code === 'offline' ? 'Sem internet. O que você marcar aqui sobe quando ela voltar.' : 'Não deu para falar com o outro celular agora. Está tudo guardado aqui.'; pintarConexao(); } if (!e.code) console.warn('sincronizar', e); }
   })().finally(() => { rodando = null; if (deNovo) { deNovo = false; sincronizar(); } });
 }
 function rodar() { clearInterval(relogio); relogio = setInterval(() => { if (document.visibilityState === 'visible') { sincronizar(); if (est.seg && foco && viraDia !== hoje()) { foco = ''; pintar(); } } }, 8000); }
 let viraDia = '';
-function largar() { est = ZERO(); foco = ''; try { localStorage.removeItem(CHAVE); } catch { /* segue */ } endereco(); pintar(); }
+function largar() { est = ZERO(); foco = ''; aba = 'desafio'; try { localStorage.removeItem(CHAVE); } catch { /* segue */ } endereco(); pintar(); }
 
 /* ---------- o link: #s=<segredo>&l=<lado> ---------- */
 const linkDe = l => `${location.origin}${location.pathname}#s=${est.seg}&l=${l}`;
@@ -107,11 +108,12 @@ const lerLink = s => { const m = /#s=([A-Za-z0-9_-]{43})&l=([ab])/.exec(s || '')
 async function abrirConvite(c) {
   if (c.seg === est.seg) { endereco(); pintar(); return; }
   convite = { ...c, estado: 'lendo' }; pintar();
-  try { const n = await NUVEM.ler(c.seg), com = n && limparCom(n.com); convite = com ? { ...c, estado: 'ok', com, a: limparPessoa(n.a, com.sem), b: limparPessoa(n.b, com.sem) } : { ...c, estado: 'sumiu' }; }
-  catch { convite = { ...c, estado: 'falhou' }; } pintar();
+  try { const n = await NUVEM.ler(c.seg), com = n && limparCom(n.com); convite = com ? { ...c, estado: 'ok', com, a: limparPessoa(n.a, com.sem), b: limparPessoa(n.b, com.sem), ma: limparMetas(n.ma), mb: limparMetas(n.mb) } : { ...c, estado: 'sumiu' }; }
+  catch { convite = { ...c, estado: 'falhou' }; }
+  if (convite.estado === 'ok' && !est.seg && convite[c.lado].ok) { topar(); return; } pintar();
 }
 function topar() {
-  const c = convite; convite = null; est = { ...ZERO(), seg: c.seg, lado: c.lado, criado: true, com: c.com, a: c.a, b: c.b };
+  const c = convite; convite = null; est = { ...ZERO(), seg: c.seg, lado: c.lado, criado: true, com: c.com, a: c.a, b: c.b, ma: c.ma, mb: c.mb };
   if (!eu().ok) eu().ok = APP.agora(); foco = ''; endereco(); sujar(est.lado);
 }
 const textoConvite = () => `${nome(outro(est.lado))}, topa passar ${PERIODOS[dias()]} ${oDesafio(est.com)} comigo? Começa ${porExtenso(est.com.ini)}. O seu lado da laranja está aqui: ${linkDe(outro(est.lado))}`;
@@ -177,7 +179,7 @@ function pintarConexao() { const c = $('conexao'); if (c) { c.textContent = cone
 function pintar() {
   const f = document.activeElement; if (f && raizApp.contains(f) && f.matches('input:not([type=range]),select')) { espera = true; return; } espera = false; viraDia = hoje();
   const chaveFoco = f && raizApp.contains(f) ? f.dataset.k : null;
-  const tela = convite ? telaConvite() : est.com ? telaSemana() : telaInicio();
+  const tela = convite ? telaConvite() : est.com ? (aba === 'metas' ? telaMetas() : telaSemana()) : telaInicio();
   if (tela) { raizApp.replaceChildren(...tela); if (chaveFoco) { const n = raizApp.querySelector(`[data-k="${chaveFoco}"]`); if (n) n.focus({ preventScroll: true }); } }
   pintarConexao();
 }
@@ -221,7 +223,7 @@ function telaConvite() {
   const corpo = c.estado === 'ok' ? [topo(`${c.com['n' + outro(c.lado)]} chamou você`),
     el('p.sub', {}, `${c.com['n' + c.lado]}, são ${PERIODOS[c.com.dias]} ${oDesafio(c.com)}, a dois. Começa ${porExtenso(c.com.ini)}.`), c.com.regra && el('p.sub', {}, `Vale assim: ${c.com.regra}.`),
     el('p.sub', {}, `No fim, com tudo cheio, vocês ganham ${c.com.premio}.`),
-    est.seg && el('p.sub', {}, 'Este convite toma o lugar do desafio que está neste celular.'),
+    est.seg && el('p.sub', {}, 'Este convite toma o lugar do desafio e das metas que estão neste celular.'),
     el('button.forte', { type: 'button', onclick: topar }, 'Topo'), est.seg && volta('Ficar no meu desafio')]
     : c.estado === 'lendo' ? [topo('Abrindo o convite…')]
     : c.estado === 'sumiu' ? [topo('Este convite não existe mais'), el('p.sub', {}, 'O desafio foi apagado. Peça um link novo ou crie o seu.'), volta(est.seg ? 'Ir para o meu desafio' : 'Criar um desafio')]
@@ -234,8 +236,8 @@ function telaSemana() {
   const d = diaN(), n = foco ? +foco : Math.max(1, Math.min(dias(), d)), p = pag(n);
   const titulo = d < 1 ? (d === 0 ? 'Começa amanhã' : `Faltam ${1 - d} dias`) : d > dias() ? 'Fim do desafio' : `Dia ${d} de ${dias()}`;
   const placar = l => el('div.p-' + l, {}, el('b', {}, nome(l)), el('span', {}, `${gomos(l)} ${gomos(l) === 1 ? 'gomo' : 'gomos'}`), el('span', {}, `${acertos(l)} ${acertos(l) === 1 ? 'palpite' : 'palpites'}`));
-  const lado = el('div.lado', {}, el('p', { id: 'conexao', hidden: true }), faixaVontade(), d > dias() && !foco ? fim() : d < 1 && !foco ? antes() : painelDia(n, d));
-  return [el('div.palco', {}, topo(titulo, el('button.leve', { type: 'button', 'data-k': 'comb', onclick: janelaCombinado }, 'Combinado')), el('p.qual', {}, maiuscula(oDesafio(est.com))), pintarLaranja(foco || (d >= 1 && d <= dias()) ? n : 0, p), caixote(p), el('div.placar', {}, placar('a'), placar('b'))),
+  const lado = el('div.lado', {}, el('p', { id: 'conexao', hidden: true }), faixaVontade(), d > dias() && !foco ? fim() : d < 1 && !foco ? antes() : painelDia(n, d), lembrete());
+  return [abas('desafio'), el('div.palco', {}, topo(titulo, el('button.leve', { type: 'button', 'data-k': 'comb', onclick: janelaCombinado }, 'Combinado')), el('p.qual', {}, maiuscula(oDesafio(est.com))), pintarLaranja(foco || (d >= 1 && d <= dias()) ? n : 0, p), caixote(p), el('div.placar', {}, placar('a'), placar('b'))),
     lado, d >= 1 && d <= dias() && !vontadeViva(eu()) ? el('div.pe', {}, el('button.vontade', { type: 'button', 'data-k': 'vont', onclick: janelaVontade }, tipo().v)) : ''];
 }
 function antes() {
@@ -327,12 +329,12 @@ function janelaCombinado(_, nova) {
     foco = ''; sujar('com', ...(nova ? [est.lado] : [])); avisar(nova ? 'Laranja nova na mesa.' : 'Combinado salvo para os dois.');
   }, nova ? 'Começar' : 'Salvar', !nova && comecou),
   !nova && [comecou && el('button.medio', { type: 'button', onclick: () => { d.close(); janelaCombinado(null, true); } }, 'Trocar de desafio'), el('button.medio', { type: 'button', onclick: () => { d.close(); janelaConvite(); } }, `Mandar o link para ${nome(outro(est.lado))}`), el('button.medio', { type: 'button', onclick: () => copiar(linkDe(est.lado)) }, 'Copiar o meu link, para abrir em outro aparelho'),
-    el('button.medio', { type: 'button', onclick: () => { d.close(); janelaApagar(); } }, 'Apagar o desafio'),
+    el('button.medio', { type: 'button', onclick: () => { d.close(); janelaApagar(); } }, 'Apagar tudo'),
     el('p.nota', {}, 'Tudo vai embaralhado para a internet, e só quem tem o link consegue ler. A proteção contra robôs é o reCAPTCHA, do Google: valem a ', el('a', { href: 'https://policies.google.com/privacy', target: '_blank', rel: 'noopener noreferrer' }, 'privacidade'), ' e os ', el('a', { href: 'https://policies.google.com/terms', target: '_blank', rel: 'noopener noreferrer' }, 'termos'), ' de lá. Versão ' + VERSAO + '.')]);
 }
 function janelaApagar() {
-  const d = janela('Apagar o desafio?', el('p', {}, 'Some dos dois celulares, com os gomos e os palpites. Não tem volta.'),
-    el('button.perigo', { type: 'button', onclick: async e => { const b = e.currentTarget; b.disabled = true; try { await NUVEM.apagar(est.seg); d.close(); largar(); avisar('Desafio apagado.'); } catch { b.disabled = false; avisar('Não deu para apagar agora. Confira a internet e tente de novo.'); } } }, 'Apagar para os dois'));
+  const d = janela('Apagar tudo?', el('p', {}, 'O desafio, as metas e as lembranças somem dos dois celulares. Não tem volta.'),
+    el('button.perigo', { type: 'button', onclick: async e => { const b = e.currentTarget; b.disabled = true; try { await NUVEM.apagar(est.seg); d.close(); largar(); avisar('Tudo apagado.'); } catch { b.disabled = false; avisar('Não deu para apagar agora. Confira a internet e tente de novo.'); } } }, 'Apagar para os dois'));
 }
 
 /* ---------- começar ---------- */
