@@ -49,9 +49,9 @@ function frutas(m) {
   c.style.setProperty('--col', m.n <= 12 ? 6 : m.n <= 28 ? 7 : 10); return c;
 }
 function cartaoMeta(m) {
-  const h = hoje(), D = emDobro(m), pode = h >= m.i;
-  return el('article.meta', {}, el('header', {}, el('h2', {}, maiuscula(m.s)), el('p.conta', {}, el('b', {}, String(m.feitos.length)), ` de ${m.n}`)), frutas(m), el('p', {}, prazo(m)),
-    premios(m).map(p => p.ganho && !p.usado ? el('div.faixa', {}, el('p', {}, el('b', {}, `Prêmio da ${p.em}ª vez: `), `${p.t}. É de vocês.`), el('button.leve', { type: 'button', 'data-k': 'usei' + p.b + m.id, onclick: () => anotar('g', m.id, { ...metaPura(m), u: m.u | p.b }) }, 'Já aproveitamos')) : el('p.sub', {}, `Na ${p.em}ª vez: ${p.t}${p.usado ? ', já aproveitado' : ''}.`)),
+  const h = hoje(), D = emDobro(m), pode = h >= m.i, falta = premios(m).find(p => !p.ganho);
+  return el('article.meta', {}, el('header', {}, el('h2', {}, maiuscula(m.s)), el('p.conta', {}, el('b', {}, String(m.feitos.length)), ` de ${m.n}`)), frutas(m), el('p.sub', {}, prazo(m), falta && ` Na ${falta.em}ª vez, ${falta.t}.`),
+    premios(m).filter(p => p.ganho && !p.usado).map(p => el('div.faixa', {}, el('p', {}, el('b', {}, `Prêmio da ${p.em}ª vez: `), `${p.t}. É de vocês.`), el('button.leve', { type: 'button', 'data-k': 'usei' + p.b + m.id, onclick: () => anotar('g', m.id, { ...metaPura(m), u: m.u | p.b }) }, 'Já aproveitamos'))),
     D && el('div.faixa', {}, el('p', {}, `Vocês dois lançaram em ${diaMes(D[0].d)}. Foi a mesma vez?`), el('div.fichas', {},
       el('button', { type: 'button', 'data-k': 'mesma' + m.id, onclick: () => { const [x, y] = D, p = x.p || y.p ? { p: x.p || y.p } : {}; if (y.s && x.s !== y.s) anotar('r', x.id, { ...so(x), ...p, s: (x.s ? x.s + ' / ' : '') + y.s, o: 1, j: y.id }); else anotar('r', x.id, { ...so(x), ...p, o: 1, j: y.id }); anotar('r', y.id, { x: 1 }); } }, 'Foi, conte uma'), el('button', { type: 'button', 'data-k': 'duas' + m.id, onclick: () => anotar('r', D[1].id, { ...so(D[1]), o: 1 }) }, 'Foram duas'))),
     !acabou(m) && proxima(m),
@@ -65,34 +65,30 @@ function telaMetas() {
   return [el('div.metas', {}, topo('Metas de vocês'), !l.length && el('p.sub', {}, 'Uma meta é dos dois: um contador só, e qualquer um lança. Ela não some quando o desafio muda.'),
     el('div.grade', {}, l.map(cartaoMeta)), el(l.length ? 'button.medio' : 'button.forte', { type: 'button', 'data-k': 'nova', onclick: () => janelaNova() }, 'Nova meta')), abas('metas')];
 }
-/* na tela do desafio, uma linha leva às metas */
-function lembrete() {
-  const h = hoje(), m = metas().find(m => m.feitos.length < m.n && h >= m.i && h <= m.f); if (!m) return null;
-  return el('button.lembrete', { type: 'button', 'data-k': 'lembrete', onclick: () => { aba = 'metas'; pintar(); scrollTo(0, 0); } }, `${maiuscula(m.s)}: ${m.feitos.length} de ${m.n}.`);
-}
-
 /* ---------- janelas ---------- */
+/* só entra prazo que ainda dá para viver: ano com menos de um mês e mês com menos de uma semana ficam de fora */
 const prazos = () => {
-  const h = hoje(), a = +h.slice(0, 4), fimMes = iso(new Date(a, +h.slice(5, 7), 0, 12)), p = [[a + '', h, a + '-12-31'], [a + 1 + '', a + 1 + '-01-01', a + 1 + '-12-31'], ['este mês', h, fimMes], ['3 meses', h, mais(h, 90)], ['6 meses', h, mais(h, 181)]];
-  return h.slice(5, 7) === '12' ? [p[1], ...p.filter(x => x !== p[1])] : p;
+  const h = hoje(), a = +h.slice(0, 4), fimAno = a + '-12-31', fimMes = iso(new Date(a, +h.slice(5, 7), 0, 12));
+  return [mais(h, 30) <= fimAno && ['em ' + a, h, fimAno], ['em ' + (a + 1), a + 1 + '-01-01', a + 1 + '-12-31'], mais(h, 6) <= fimMes && ['neste mês', h, fimMes], ['em 3 meses', h, mais(h, 90)], ['em 6 meses', h, mais(h, 181)]].filter(Boolean);
 };
+let ultimaIdeia = -1;
 function janelaNova(id) {
-  const m = id && metas().find(x => x.id === id), P = prazos().map(([t, i, f]) => ['Em ' + t, i, f]); if (m) P.unshift([`Até ${diaMes(m.f)}`, m.i, m.f]);
+  const m = id && metas().find(x => x.id === id), P = prazos(); if (m) P.unshift([`até ${diaMes(m.f)}`, m.i, m.f]);
+  const campo = (i, rotulo, dica, v, max, mais) => el('input', { id: i, 'aria-label': rotulo, placeholder: dica, maxlength: String(max), autocomplete: 'off', autocapitalize: 'none', value: v || '', ...mais }), num = { inputmode: 'numeric' };
   const quando = el('select', { id: 'm-prazo', 'aria-label': 'Prazo' }, P.map(([t], i) => el('option', { value: String(i) }, t)));
-  const oque = el('input', { id: 'm-oque', 'aria-label': 'A meta', placeholder: 'ir ao cinema', maxlength: '50', autocomplete: 'off', autocapitalize: 'none', value: m ? m.s : '' }), vezes = el('input', { id: 'm-vezes', 'aria-label': 'Quantas vezes', inputmode: 'numeric', placeholder: '12', maxlength: '3', autocomplete: 'off', value: m ? String(m.n) : '', oninput: () => meiar() });
-  const premio = (id, rotulo, dica, v) => el('input', { id, 'aria-label': rotulo, placeholder: dica, maxlength: '50', autocomplete: 'off', autocapitalize: 'none', value: v || '' });
-  const meio = premio('m-meio', 'Prêmio do meio do caminho', 'uma pizza no sofá', m && m.pm), fim = premio('m-fim', 'Prêmio do fim', 'uma viagem curta', m && m.pf);
-  let mexeu = !!(m && m.k); const qual = el('input', { id: 'm-k', 'aria-label': 'Em qual vez vem o prêmio do meio', inputmode: 'numeric', placeholder: '6', maxlength: '3', autocomplete: 'off', value: m && m.k ? String(m.k) : '', oninput: () => { mexeu = true; } });
-  const linhaMeio = el('p'), meiar = () => { const n = +vezes.value || 12; if (!mexeu) qual.value = n > 1 ? Math.ceil(n / 2) : ''; linhaMeio.hidden = n < 2; };
-  linhaMeio.append('Na vez ', qual, ' a gente ganha ', meio); meiar();
-  const d = janela(m ? 'Mudar a meta' : 'Nova meta', el('form.frase', { novalidate: true, onsubmit: e => {
+  const oque = campo('m-oque', 'A meta', 'ir ao cinema', m && m.s, 50), vezes = campo('m-vezes', 'Quantas vezes', '12', m && String(m.n), 3, { ...num, oninput: () => meiar() });
+  const meio = campo('m-meio', 'Prêmio do meio do caminho', 'uma pizza no sofá', m && m.pm, 50), fim = campo('m-fim', 'Prêmio do fim', 'uma viagem curta', m && m.pf, 50);
+  let mexeu = !!(m && m.k); const qual = campo('m-k', 'Em qual vez vem o prêmio do meio', '6', m && m.k && String(m.k), 3, { ...num, oninput: () => { mexeu = true; } });
+  const linhaMeio = el('p', {}, 'Na vez ', qual, ', ', meio), meiar = () => { const n = +vezes.value || 12; if (!mexeu) qual.value = n > 1 ? Math.ceil(n / 2) : ''; linhaMeio.hidden = n < 2; medir(qual); };
+  const premio = el('div.premios', { hidden: !(m && (m.pm || m.pf)) }, linhaMeio, el('p', {}, 'No fim, ', fim)), abrir = el('button.leve', { type: 'button', hidden: !premio.hidden, onclick: () => { premio.hidden = false; abrir.hidden = true; meio.focus(); } }, 'Combinar um prêmio');
+  const d = janela(m ? 'Mudar a meta' : 'Nova meta', encaixar(el('form.frase', { novalidate: true, onsubmit: e => {
     e.preventDefault(); const s = oque.value.trim(), n = /^\d+$/.test(vezes.value.trim()) ? +vezes.value : 0;
     if (!s) { avisar('Falta dizer qual é a meta.'); oque.focus(); return; } if (n < 1 || n > LIMITE_VEZES) { avisar(`Quantas vezes? Use um número de 1 a ${LIMITE_VEZES}.`); vezes.focus(); return; }
     const pm = n > 1 ? meio.value.trim() : '', k = n > 1 ? Math.round(+qual.value) || 0 : 0; if (pm && (k < 1 || k >= n)) { avisar(`O prêmio do meio vem entre a 1ª e a ${n - 1}ª vez.`); qual.focus(); return; }
     const [, i, f] = P[+quando.value]; d.close(); anotar('g', id || novoId(), { s, n, i, f, k: pm ? k : 0, pm, pf: fim.value.trim(), u: m ? m.u : 0, w: m ? m.w : 0 }); avisar(m ? 'Meta mudada para os dois.' : 'Meta criada para os dois.');
-  } }, el('p', {}, quando, ' a gente vai ', oque, ' ', vezes, ' vezes'),
-    !m && el('div.fichas.ideias', { role: 'group', 'aria-label': 'Ideias' }, IDEIAS.map(([s, n]) => el('button', { type: 'button', onclick: () => { oque.value = s; vezes.value = n; meiar(); } }, `${s}, ${n}`))),
-    linhaMeio, el('p', {}, 'E, no fim, ', fim), el('button.forte', { type: 'submit' }, m ? 'Salvar' : 'Criar a meta')));
+  } }, el('p', {}, 'A gente vai ', oque, ' ', vezes, ' vezes ', quando), premio,
+    el('div.acoes', {}, !m && el('button.leve', { type: 'button', onclick: () => { const [s, n] = IDEIAS[ultimaIdeia = (ultimaIdeia + 1) % IDEIAS.length]; oque.value = s; vezes.value = n; medir(oque); medir(vezes); meiar(); } }, 'Dar uma ideia'), abrir), el('button.forte', { type: 'submit' }, m ? 'Salvar' : 'Criar a meta'))));
+  meiar();
 }
 function botoesNota(v, ao) { return el('div.notas', { role: 'group', 'aria-label': 'Sua nota, de 1 a 5' }, [1, 2, 3, 4, 5].map(n => el('button', { type: 'button', 'aria-pressed': String(v === n), onclick: () => ao(n) }, String(n)))); }
 function janelaLancar(id) {
@@ -110,14 +106,15 @@ function janelaMeta(id) {
   const m = metas().find(x => x.id === id); if (!m) return;
   const lista = el('ul.lembrancas'), l = est.lado, o = outro(l); let aberta = '';
   const encher = () => { const n = metas().find(x => x.id === id); lista.replaceChildren(...[...(n ? n.feitos : [])].reverse().map(r => {
-    const a = nota(l, r), b = nota(o, r), notas = [a && `Você deu ${a}`, b && `${nome(o)} deu ${b}`].filter(Boolean).join(', ');
-    return el('li', {}, el('div', {}, el('b', {}, diaMes(r.d)), r.s && el('span', {}, r.s), notas && el('span', {}, notas + '.'), el('span.nota', {}, `Quem lançou: ${r.l === l ? 'você' : nome(r.l)}`)),
-      el('div.acoes', {}, el('button.leve', { type: 'button', 'aria-label': `Nota de ${diaMes(r.d)}`, 'aria-expanded': String(aberta === r.id), onclick: () => { aberta = aberta === r.id ? '' : r.id; encher(); } }, a ? 'Mudar nota' : 'Dar nota'), el('button.leve', { type: 'button', 'aria-label': `Tirar o lançamento de ${diaMes(r.d)}`, onclick: () => { anotar('r', r.id, { x: 1 }); encher(); avisar('Lançamento tirado.', 'Desfazer', () => { anotar('r', r.id, so(r)); if (lista.isConnected) encher(); }); } }, 'Tirar')),
-      aberta === r.id && botoesNota(a, v => { anotar('n', r.id, { v }); aberta = ''; encher(); }));
+    const a = nota(l, r), b = nota(o, r), notas = [a && `Você deu ${a}`, b && `${nome(o)} deu ${b}`].filter(Boolean).join(', '), abre = aberta === r.id;
+    return el('li', {}, el('header', {}, el('div', {}, el('b', {}, r.s || diaMes(r.d)), el('span.nota', {}, `${r.s ? diaMes(r.d) + '. ' : ''}${notas ? notas + '. ' : ''}${r.l === l ? 'Você lançou' : nome(r.l) + ' lançou'}.`)),
+      el('button.leve', { type: 'button', 'aria-label': `${a ? 'Mudar' : 'Dar nota'}, ${diaMes(r.d)}`, 'aria-expanded': String(abre), onclick: () => { aberta = abre ? '' : r.id; encher(); } }, abre ? 'Pronto' : a ? 'Mudar' : 'Dar nota')),
+      abre && botoesNota(a, v => { anotar('n', r.id, { v }); aberta = ''; encher(); }),
+      abre && el('button.leve', { type: 'button', onclick: () => { aberta = ''; anotar('r', r.id, { x: 1 }); encher(); avisar('Lançamento tirado.', 'Desfazer', () => { anotar('r', r.id, so(r)); if (lista.isConnected) encher(); }); } }, 'Tirar este lançamento'));
   })); };
   encher();
-  const d = janela(maiuscula(m.s), acabou(m) && m.feitos.length > 0 && retrospectiva(m), m.feitos.length ? lista : el('p', {}, 'A primeira lembrança aparece aqui.'), el('button.medio', { type: 'button', onclick: () => { d.close(); janelaNova(id); } }, 'Mudar a meta'),
-    el('button.medio', { type: 'button', onclick: () => { d.close(); const c = janela('Apagar a meta?', el('p', {}, `“${maiuscula(m.s)}” e as lembranças dela somem dos dois celulares. Não tem volta.`), el('button.perigo', { type: 'button', onclick: () => { c.close(); anotar('g', id, { x: 1 }); avisar('Meta apagada.'); } }, 'Apagar para os dois')); } }, 'Apagar a meta'));
+  const d = janela(maiuscula(m.s), acabou(m) && m.feitos.length > 0 && retrospectiva(m), m.feitos.length ? lista : el('p', {}, 'A primeira lembrança aparece aqui.'), premios(m).map(p => el('p.sub', {}, `Prêmio da ${p.em}ª vez: ${p.t}${p.usado ? ', já aproveitado' : ''}.`)),
+    linhas(['Mudar a meta', () => { d.close(); janelaNova(id); }], ['Apagar a meta', () => { d.close(); const c = janela('Apagar a meta?', el('p', {}, `“${maiuscula(m.s)}” e as lembranças dela somem dos dois celulares. Não tem volta.`), el('button.perigo', { type: 'button', onclick: () => { c.close(); anotar('g', id, { x: 1 }); avisar('Meta apagada.'); } }, 'Apagar para os dois')); }]));
 }
 /* no fim da meta ou do prazo, o resumo do que os dois viveram */
 function retrospectiva(m) {

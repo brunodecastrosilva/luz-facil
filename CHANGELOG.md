@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.1.0
+- Menos poluição visual, a pedido do Bruno: a nova meta é uma frase só; ideias e prêmios abrem com um toque.
+- O combinado virou um resumo com cinco ações; o palpite do dia começa fechado; cada lembrança tem um botão só.
+- Prazos corrigidos: "neste mês", e o ano que está acabando não aparece mais.
+
 ## 2.0.0
 - Desenho novo, o caixote de laranjas, escolhido pelo Bruno: cada dia é uma laranja, metade de cada um, e o período inteiro aparece numa tela só.
 - As metas usam o mesmo caixote, e a escolha do pote ganhou tela própria.
