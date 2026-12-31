@@ -30,19 +30,22 @@ function vetar(m, i) {
   anotar('z', id, v); avisar(`Vetado. ${nome(outro(est.lado))} escolhe outra.`, 'Desfazer', () => anotar('z', id, { x: 1 }));
 }
 const deQuem = i => i.l === est.lado ? 'ideia sua' : `ideia de ${nome(i.l)}`;
-function blocoPote(m) {
-  if (acabou(m)) return null;
+const proxima = m => { const e = pote(m).escolhida; return e && el('p', {}, 'Próxima: ', el('b', {}, e.s), `, ${deQuem(e)}.`); };
+/* a tela da vez: três laranjas pela metade, a de quem teve a ideia */
+function telaPote() {
+  const m = verPote && metas().find(x => x.id === verPote); if (!m || acabou(m)) { verPote = ''; return null; }
   const P = pote(m), q = vez(m), minha = q === est.lado, N = nome(q), guardarE = (o, c) => anotar('e', m.id, { v: m.feitos.length, o, c });
-  const titulo = el('h3', {}, minha ? 'Sua vez de escolher' : `Vez de ${N} escolher`), corpo = [];
+  const titulo = topo(minha ? 'Sua vez de escolher' : `Vez de ${N} escolher`), corpo = [], item = i => [fruta(i.l === 'a' ? 1 : null, i.l === 'b' ? 1 : null), el('span', {}, el('b', {}, i.s), el('small', {}, deQuem(i)))];
   if (P.vetada && !P.escolhida) corpo.push(el('p', {}, `${P.vetada.por === est.lado ? 'Você vetou' : nome(P.vetada.por) + ' vetou'} “${P.vetada.s}”. A ideia volta para o pote e fica fora desta vez.`));
-  if (P.escolhida) corpo.push(el('p', {}, 'Próxima: ', el('b', {}, P.escolhida.s), `, ${deQuem(P.escolhida)}.`), minha && P.tres.length > 1 && el('button.leve', { type: 'button', 'data-k': 'muda' + m.id, onclick: () => guardarE(P.tres.map(i => i.id), '') }, 'Mudar a escolha'), !minha && (gastouVeto(est.lado) ? el('p.nota', {}, 'Você já usou o seu veto deste mês.') : el('button.leve', { type: 'button', 'data-k': 'veta' + m.id, onclick: () => vetar(m, P.escolhida) }, 'Usar meu veto do mês')));
-  else if (P.tres.length) corpo.push(el('p', {}, minha ? 'Saíram do pote. Fique com uma:' : `Saíram do pote. ${N} vai ficar com uma:`), minha ? el('div.saidas', {}, P.tres.map((i, k) => el('button', { type: 'button', 'data-k': 'saiu' + k + m.id, onclick: () => guardarE(P.tres.map(x => x.id), i.id) }, el('b', {}, i.s), el('span', {}, deQuem(i))))) : el('ul.saidas', {}, P.tres.map(i => el('li', {}, el('b', {}, i.s), el('span', {}, deQuem(i))))));
+  if (P.escolhida) corpo.push(el('p', {}, 'A próxima é:'), el('ul.saidas', {}, el('li', {}, item(P.escolhida))), minha && P.tres.length > 1 && el('button.leve', { type: 'button', 'data-k': 'muda' + m.id, onclick: () => guardarE(P.tres.map(i => i.id), '') }, 'Mudar a escolha'), !minha && (gastouVeto(est.lado) ? el('p.nota', {}, 'Você já usou o seu veto deste mês.') : el('button.leve', { type: 'button', 'data-k': 'veta' + m.id, onclick: () => vetar(m, P.escolhida) }, 'Usar meu veto do mês')));
+  else if (P.tres.length) corpo.push(el('p', {}, minha ? 'Saíram do pote. Fique com uma:' : `Saíram do pote. ${N} vai ficar com uma:`), minha ? el('div.saidas', {}, P.tres.map((i, k) => el('button', { type: 'button', 'data-k': 'saiu' + k + m.id, onclick: () => guardarE(P.tres.map(x => x.id), i.id) }, item(i)))) : el('ul.saidas', {}, P.tres.map(i => el('li', {}, item(i)))));
   else if (!P.l.length) corpo.push(el('p.sub', {}, 'O pote está vazio. Cada um põe as suas ideias, e o app sorteia três.'));
   else if (!P.livres.length) corpo.push(el('p.sub', {}, 'Só sobrou a ideia vetada. Ponha outra no pote.'));
-  else if (minha) corpo.push(el('button.medio', { type: 'button', 'data-k': 'sorteia' + m.id, onclick: () => guardarE(sortear(P.livres).map(i => i.id), '') }, P.livres.length > 2 ? 'Sortear três do pote' : 'Sortear do pote'));
+  else if (minha) corpo.push(el('button.forte', { type: 'button', 'data-k': 'sorteia' + m.id, onclick: () => guardarE(sortear(P.livres).map(i => i.id), '') }, P.livres.length > 2 ? 'Sortear três do pote' : 'Sortear do pote'));
   else corpo.push(el('p.sub', {}, `${N} sorteia três ideias do pote e fica com uma.`));
-  return el('div.pote', {}, titulo, corpo, el('div.acoes', {}, el('button.leve', { type: 'button', 'data-k': 'pote' + m.id, onclick: () => janelaPote(m.id) }, P.l.length ? `Abrir o pote (${P.l.length})` : 'Abrir o pote'),
-    minha && !P.escolhida && el('button.leve', { type: 'button', 'data-k': 'passa' + m.id, onclick: () => { anotar('g', m.id, { ...metaPura(m), w: m.w ? 0 : 1 }); avisar(`A vez passou para ${nome(outro(est.lado))}.`); } }, 'Passar a vez')));
+  return [el('div.pote', {}, titulo, el('p.sub', {}, `${maiuscula(m.s)}, ${m.feitos.length + 1}ª vez.`), corpo, el('div.acoes', {}, el('button.leve', { type: 'button', 'data-k': 'pote' + m.id, onclick: () => janelaPote(m.id) }, P.l.length ? `Abrir o pote (${P.l.length})` : 'Abrir o pote'),
+    minha && !P.escolhida && el('button.leve', { type: 'button', 'data-k': 'passa' + m.id, onclick: () => { anotar('g', m.id, { ...metaPura(m), w: m.w ? 0 : 1 }); avisar(`A vez passou para ${nome(outro(est.lado))}.`); } }, 'Passar a vez')),
+    el('button.medio', { type: 'button', 'data-k': 'metas', onclick: () => { verPote = ''; pintar(); scrollTo(0, 0); } }, 'Voltar para as metas')), abas('metas')];
 }
 function janelaPote(id) {
   const achar = () => metas().find(x => x.id === id), m0 = achar(); if (!m0) return; const o = nome(outro(est.lado));

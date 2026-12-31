@@ -1,5 +1,10 @@
 # Mudanças
 
+## 2.0.0
+- Desenho novo, o caixote de laranjas, escolhido pelo Bruno: cada dia é uma laranja, metade de cada um, e o período inteiro aparece numa tela só.
+- As metas usam o mesmo caixote, e a escolha do pote ganhou tela própria.
+- As abas foram para o pé da tela.
+
 ## 1.4.0
 - Pote de ideias em cada meta: cada um põe as suas, e as do par ficam fechadas até saírem no sorteio.
 - Vez de escolher: o app sorteia três ideias e quem está na vez fica com uma. A vez alterna a cada lançamento.

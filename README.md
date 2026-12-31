@@ -1,6 +1,6 @@
 # Metade da Laranja
 
-Um desafio a dois: sem açúcar, sem delivery, lendo todo dia ou o que o casal inventar, de 3 dias a 4 semanas. Cada pessoa tem uma metade da laranja; cada dia cumprido enche um gomo, e cada semana é uma laranja. App pessoal do Bruno, fora da família comercial do Projeto Fácil.
+Um desafio a dois: sem açúcar, sem delivery, lendo todo dia ou o que o casal inventar, de 3 dias a 4 semanas. Cada dia é uma laranja, metade de cada um; o período inteiro é um caixote. App pessoal do Bruno, fora da família comercial do Projeto Fácil.
 
 - `index.html`, `estilo.css`, `app.js`: a tela e as regras. `desafios.js`: os tipos de desafio, os períodos e as perguntas do dia. `metas.js`: as metas do casal. `pote.js`: o pote de ideias e a vez de escolher. `nuvem.js`: o que os dois celulares dividem. `sw.js`: abre sem internet.
 - Sem conta e sem senha: o link do convite traz um segredo de 256 bits. Dele saem o endereço da sala no Firestore (coleção `laranja`) e a chave que embaralha os dados no aparelho. Quem tem o link entra; quem não tem não acha a sala.

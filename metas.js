@@ -41,28 +41,29 @@ const emDobro = m => { for (let i = 0; i < m.feitos.length; i++) for (let j = i 
 
 /* ---------- tela ---------- */
 function abas(qual) {
-  return el('nav.abas', { 'aria-label': 'Partes do app' }, [['desafio', 'Desafio'], ['metas', 'Metas']].map(([k, t]) => el('button', { type: 'button', 'data-k': 'aba-' + k, 'aria-current': qual === k ? 'page' : null, onclick: () => { aba = k; foco = ''; pintar(); scrollTo(0, 0); } }, t)));
+  return el('nav.abas', { 'aria-label': 'Partes do app' }, [['desafio', 'Desafio'], ['metas', 'Metas']].map(([k, t]) => el('button', { type: 'button', 'data-k': 'aba-' + k, 'aria-current': qual === k ? 'page' : null, onclick: () => { aba = k; foco = ''; verPote = ''; pintar(); scrollTo(0, 0); } }, t)));
 }
 function frutas(m) {
   if (m.n > 60) { const b = el('div.barra', { 'aria-hidden': 'true' }, el('i')); b.firstChild.style.width = Math.min(100, m.feitos.length / m.n * 100) + '%'; return b; }
-  return el('div.frutas', { 'aria-hidden': 'true' }, [...Array(Math.max(m.n, m.feitos.length)).keys()].map(i => el('i' + (m.feitos[i] ? '.f-' + m.feitos[i].l : '') + (m.pm && m.k === i + 1 ? '.premio' : ''))));
+  const c = el('div.caixote.frutas', { 'aria-hidden': 'true' }, [...Array(Math.max(m.n, m.feitos.length)).keys()].map(i => el('div' + (m.pm && m.k === i + 1 ? '.premio' : ''), {}, m.feitos[i] ? fruta(1, 1) : fruta())));
+  c.style.setProperty('--col', m.n <= 12 ? 6 : m.n <= 28 ? 7 : 10); return c;
 }
 function cartaoMeta(m) {
   const h = hoje(), D = emDobro(m), pode = h >= m.i;
-  return el('article.meta', {}, el('h2', {}, maiuscula(m.s)), el('p.conta', {}, el('b', {}, String(m.feitos.length)), ` de ${m.n}`), frutas(m), el('p', {}, prazo(m)),
+  return el('article.meta', {}, el('header', {}, el('h2', {}, maiuscula(m.s)), el('p.conta', {}, el('b', {}, String(m.feitos.length)), ` de ${m.n}`)), frutas(m), el('p', {}, prazo(m)),
     premios(m).map(p => p.ganho && !p.usado ? el('div.faixa', {}, el('p', {}, el('b', {}, `Prêmio da ${p.em}ª vez: `), `${p.t}. É de vocês.`), el('button.leve', { type: 'button', 'data-k': 'usei' + p.b + m.id, onclick: () => anotar('g', m.id, { ...metaPura(m), u: m.u | p.b }) }, 'Já aproveitamos')) : el('p.sub', {}, `Na ${p.em}ª vez: ${p.t}${p.usado ? ', já aproveitado' : ''}.`)),
     D && el('div.faixa', {}, el('p', {}, `Vocês dois lançaram em ${diaMes(D[0].d)}. Foi a mesma vez?`), el('div.fichas', {},
       el('button', { type: 'button', 'data-k': 'mesma' + m.id, onclick: () => { const [x, y] = D, p = x.p || y.p ? { p: x.p || y.p } : {}; if (y.s && x.s !== y.s) anotar('r', x.id, { ...so(x), ...p, s: (x.s ? x.s + ' / ' : '') + y.s, o: 1, j: y.id }); else anotar('r', x.id, { ...so(x), ...p, o: 1, j: y.id }); anotar('r', y.id, { x: 1 }); } }, 'Foi, conte uma'), el('button', { type: 'button', 'data-k': 'duas' + m.id, onclick: () => anotar('r', D[1].id, { ...so(D[1]), o: 1 }) }, 'Foram duas'))),
-    blocoPote(m),
-    pode && el('button.forte', { type: 'button', 'data-k': 'fiz' + m.id, onclick: () => janelaLancar(m.id) }, 'Fizemos'),
+    !acabou(m) && proxima(m),
+    el('div.par', {}, pode && el('button.fiz', { type: 'button', 'data-k': 'fiz' + m.id, onclick: () => janelaLancar(m.id) }, 'Fizemos'), !acabou(m) && el('button', { type: 'button', 'data-k': 'vez' + m.id, onclick: () => { verPote = m.id; pintar(); scrollTo(0, 0); } }, vez(m) === est.lado ? 'Sua vez de escolher' : `Vez de ${nome(vez(m))}`)),
     el('button.leve', { type: 'button', 'data-k': 'ver' + m.id, onclick: () => janelaMeta(m.id) }, m.feitos.length ? (acabou(m) ? 'Ver a retrospectiva' : 'Ver as lembranças') : 'Mudar a meta'));
 }
 const acabou = m => m.feitos.length >= m.n || hoje() > m.f;
 const so = r => { const { id, ...v } = r; return v; };
 function telaMetas() {
   const l = metas();
-  return [abas('metas'), el('div.metas', {}, topo('Metas de vocês'), !l.length && el('p.sub', {}, 'Uma meta é dos dois: um contador só, e qualquer um lança. Ela não some quando o desafio muda.'),
-    el('div.grade', {}, l.map(cartaoMeta)), el(l.length ? 'button.medio' : 'button.forte', { type: 'button', 'data-k': 'nova', onclick: () => janelaNova() }, 'Nova meta'))];
+  return [el('div.metas', {}, topo('Metas de vocês'), !l.length && el('p.sub', {}, 'Uma meta é dos dois: um contador só, e qualquer um lança. Ela não some quando o desafio muda.'),
+    el('div.grade', {}, l.map(cartaoMeta)), el(l.length ? 'button.medio' : 'button.forte', { type: 'button', 'data-k': 'nova', onclick: () => janelaNova() }, 'Nova meta')), abas('metas')];
 }
 /* na tela do desafio, uma linha leva às metas */
 function lembrete() {
