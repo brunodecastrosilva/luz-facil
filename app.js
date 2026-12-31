@@ -1,6 +1,6 @@
 /* Metade da Laranja · um desafio a dois, uma laranja por dia: metade de cada um. */
 'use strict';
-const VERSAO = '2.1.0', CHAVE = 'laranja.v1';
+const VERSAO = '2.2.0', CHAVE = 'laranja.v1';
 
 /* ---------- datas, sempre no fuso do aparelho ---------- */
 const APP = { agora: () => Date.now() };

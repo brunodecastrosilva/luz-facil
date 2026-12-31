@@ -2,7 +2,6 @@
    Cada celular grava só o próprio campo (ma ou mb); a tela junta os dois, e vale a mudança mais recente de cada meta e de cada
    lançamento. Assim ninguém passa por cima do outro, nem sem internet. Trocar de desafio não mexe aqui. */
 'use strict';
-const IDEIAS = [['ir ao cinema', 12], ['conhecer um lugar novo', 6], ['cozinhar uma receita nova', 24], ['sair só nós dois', 24], ['treinar junto', 50], ['visitar a família', 12]];
 const LIMITE_VEZES = 366, ID = /^[a-z0-9]{6,12}$/;
 const novoId = () => [...crypto.getRandomValues(new Uint8Array(9))].map(b => (b % 36).toString(36)).join('');
 const lancou = l => l === 'b' ? 'b' : 'a';
@@ -69,9 +68,19 @@ function telaMetas() {
 /* só entra prazo que ainda dá para viver: ano com menos de um mês e mês com menos de uma semana ficam de fora */
 const prazos = () => {
   const h = hoje(), a = +h.slice(0, 4), fimAno = a + '-12-31', fimMes = iso(new Date(a, +h.slice(5, 7), 0, 12));
-  return [mais(h, 30) <= fimAno && ['em ' + a, h, fimAno], ['em ' + (a + 1), a + 1 + '-01-01', a + 1 + '-12-31'], mais(h, 6) <= fimMes && ['neste mês', h, fimMes], ['em 3 meses', h, mais(h, 90)], ['em 6 meses', h, mais(h, 181)]].filter(Boolean);
+  return [mais(h, 30) <= fimAno && ['em ' + a, h, fimAno], ['em ' + (a + 1), a + 1 + '-01-01', a + 1 + '-12-31'], mais(h, 6) <= fimMes && ['neste mês', h, fimMes], ['em 3 meses', h, mais(h, 90)], ['em 6 meses', h, mais(h, 181)], ['em 1 ano', h, mais(h, 364)]].filter(Boolean);
 };
-let ultimaIdeia = -1;
+/* o dado: não repete até o banco acabar, pula o que já é meta e só sorteia prazo que existe hoje */
+let vistas = null; const DADO = 'laranja-dado', acaso = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+const prazoDe = (P, k) => { const h = hoje(), a = +h.slice(0, 4); return P.findIndex(([t]) => k === 'a' ? t === (h.slice(5) < '04-01' ? 'em ' + a : h.slice(5) < '10-01' ? 'em 1 ano' : 'em ' + (a + 1)) : t === { 6: 'em 6 meses', 3: 'em 3 meses', m: 'neste mês' }[k]); };
+function rolar(P) {
+  if (!vistas) { try { vistas = JSON.parse(localStorage.getItem(DADO)); } catch { /* segue */ } if (!Array.isArray(vistas)) vistas = []; }
+  const tem = new Set(metas().map(m => m.s.toLowerCase())), serve = BANCO.filter(b => !tem.has(b.s) && prazoDe(P, b.p) >= 0 && (b.p !== 'm' || mais(hoje(), b.n) <= P[prazoDe(P, 'm')][2])); let l = serve.filter(b => !vistas.includes(b.s));
+  if (!l.length) { vistas = vistas.slice(-1); l = serve.filter(b => !vistas.includes(b.s)); }
+  const b = l[acaso(l.length)]; vistas.push(b.s); try { localStorage.setItem(DADO, JSON.stringify(vistas)); } catch { /* segue */ } return b;
+}
+const FACES = [[5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6, 7, 9]];
+const face = n => svg('svg', { viewBox: '0 0 48 48', 'aria-hidden': 'true' }, svg('rect', { x: '4', y: '4', width: '40', height: '40', rx: '11' }), ...FACES[n].map(c => svg('circle', { cx: String(13 + (c - 1) % 3 * 11), cy: String(13 + Math.floor((c - 1) / 3) * 11), r: '3.8' })));
 function janelaNova(id) {
   const m = id && metas().find(x => x.id === id), P = prazos(); if (m) P.unshift([`até ${diaMes(m.f)}`, m.i, m.f]);
   const campo = (i, rotulo, dica, v, max, mais) => el('input', { id: i, 'aria-label': rotulo, placeholder: dica, maxlength: String(max), autocomplete: 'off', autocapitalize: 'none', value: v || '', ...mais }), num = { inputmode: 'numeric' };
@@ -79,15 +88,23 @@ function janelaNova(id) {
   const oque = campo('m-oque', 'A meta', 'ir ao cinema', m && m.s, 50), vezes = campo('m-vezes', 'Quantas vezes', '12', m && String(m.n), 3, { ...num, oninput: () => meiar() });
   const meio = campo('m-meio', 'Prêmio do meio do caminho', 'uma pizza no sofá', m && m.pm, 50), fim = campo('m-fim', 'Prêmio do fim', 'uma viagem curta', m && m.pf, 50);
   let mexeu = !!(m && m.k); const qual = campo('m-k', 'Em qual vez vem o prêmio do meio', '6', m && m.k && String(m.k), 3, { ...num, oninput: () => { mexeu = true; } });
-  const linhaMeio = el('p', {}, 'Na vez ', qual, ', ', meio), meiar = () => { const n = +vezes.value || 12; if (!mexeu) qual.value = n > 1 ? Math.ceil(n / 2) : ''; linhaMeio.hidden = n < 2; medir(qual); };
+  const linhaMeio = el('p', {}, 'Na vez ', qual, ', ', meio), meiar = () => { const n = +vezes.value || 12; if (!mexeu) qual.value = n > 1 ? Math.ceil(n / 2) : ''; linhaMeio.hidden = n < 2; palavra.textContent = n === 1 ? ' vez ' : ' vezes '; medir(qual); };
   const premio = el('div.premios', { hidden: !(m && (m.pm || m.pf)) }, linhaMeio, el('p', {}, 'No fim, ', fim)), abrir = el('button.leve', { type: 'button', hidden: !premio.hidden, onclick: () => { premio.hidden = false; abrir.hidden = true; meio.focus(); } }, 'Combinar um prêmio');
+  const palavra = el('span', {}, ' vezes '), campos = [oque, vezes, quando, qual, meio, fim], ler = () => [campos.map(c => c.value), mexeu], leitor = el('span.so-leitor', { role: 'status' });
+  const por = ([v, x]) => { campos.forEach((c, i) => { c.value = v[i]; medir(c); }); mexeu = x; meiar(); };
+  let antes = null, lado = 4, doDado = {}; const desfazer = el('button.leve', { type: 'button', hidden: true, onclick: () => { por(antes); desfazer.hidden = true; dado.focus(); } }, 'Desfazer');
+  const dado = !m && el('button.dado', { type: 'button', 'aria-label': 'Sortear uma sugestão', onclick: () => {
+    antes = ler(); const b = rolar(P), outra = (c, l) => { if (premio.hidden || (c.value.trim() && c.value !== doDado[c.id])) return; const o = l.filter(x => x !== c.value); c.value = doDado[c.id] = o[acaso(o.length)]; medir(c); };
+    oque.value = b.s; vezes.value = b.n; quando.value = String(prazoDe(P, b.p)); mexeu = false; [oque, vezes, quando].forEach(medir); meiar(); outra(meio, PREMIOS.meio); outra(fim, PREMIOS.fim);
+    desfazer.hidden = false; lado = (lado + 1 + acaso(5)) % 6; dado.replaceChildren(face(lado)); leitor.textContent = `${b.s}, ${b.n} vezes, ${P[+quando.value][0]}`;
+  } }, face(lado));
   const d = janela(m ? 'Mudar a meta' : 'Nova meta', encaixar(el('form.frase', { novalidate: true, onsubmit: e => {
     e.preventDefault(); const s = oque.value.trim(), n = /^\d+$/.test(vezes.value.trim()) ? +vezes.value : 0;
     if (!s) { avisar('Falta dizer qual é a meta.'); oque.focus(); return; } if (n < 1 || n > LIMITE_VEZES) { avisar(`Quantas vezes? Use um número de 1 a ${LIMITE_VEZES}.`); vezes.focus(); return; }
     const pm = n > 1 ? meio.value.trim() : '', k = n > 1 ? Math.round(+qual.value) || 0 : 0; if (pm && (k < 1 || k >= n)) { avisar(`O prêmio do meio vem entre a 1ª e a ${n - 1}ª vez.`); qual.focus(); return; }
     const [, i, f] = P[+quando.value]; d.close(); anotar('g', id || novoId(), { s, n, i, f, k: pm ? k : 0, pm, pf: fim.value.trim(), u: m ? m.u : 0, w: m ? m.w : 0 }); avisar(m ? 'Meta mudada para os dois.' : 'Meta criada para os dois.');
-  } }, el('p', {}, 'A gente vai ', oque, ' ', vezes, ' vezes ', quando), premio,
-    el('div.acoes', {}, !m && el('button.leve', { type: 'button', onclick: () => { const [s, n] = IDEIAS[ultimaIdeia = (ultimaIdeia + 1) % IDEIAS.length]; oque.value = s; vezes.value = n; medir(oque); medir(vezes); meiar(); } }, 'Dar uma ideia'), abrir), el('button.forte', { type: 'submit' }, m ? 'Salvar' : 'Criar a meta'))));
+  } }, el('p', {}, 'A gente vai ', oque, ' ', vezes, palavra, quando), premio,
+    el('div.acoes', {}, abrir, desfazer), el('div.lancardado', {}, dado, el('button.forte', { type: 'submit' }, m ? 'Salvar' : 'Criar a meta')), leitor)));
   meiar();
 }
 function botoesNota(v, ao) { return el('div.notas', { role: 'group', 'aria-label': 'Sua nota, de 1 a 5' }, [1, 2, 3, 4, 5].map(n => el('button', { type: 'button', 'aria-pressed': String(v === n), onclick: () => ao(n) }, String(n)))); }

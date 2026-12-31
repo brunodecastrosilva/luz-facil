@@ -1,5 +1,8 @@
 # Mudanças
 
+## 2.2.0
+- O dado: na nova meta, um toque sorteia uma sugestão e preenche o quê, quantas vezes e o prazo. Não repete até o banco acabar, e dá para desfazer.
+
 ## 2.1.0
 - Menos poluição visual, a pedido do Bruno: a nova meta é uma frase só; ideias e prêmios abrem com um toque.
 - O combinado virou um resumo com cinco ações; o palpite do dia começa fechado; cada lembrança tem um botão só.
