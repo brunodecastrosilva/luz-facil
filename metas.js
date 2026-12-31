@@ -40,7 +40,7 @@ const emDobro = m => { for (let i = 0; i < m.feitos.length; i++) for (let j = i 
 
 /* ---------- tela ---------- */
 function abas(qual) {
-  return el('nav.abas', { 'aria-label': 'Partes do app' }, [['desafio', 'Desafio'], ['metas', 'Metas']].map(([k, t]) => el('button', { type: 'button', 'data-k': 'aba-' + k, 'aria-current': qual === k ? 'page' : null, onclick: () => { aba = k; foco = ''; verPote = ''; pintar(); scrollTo(0, 0); } }, t)));
+  return el('nav.abas', { 'aria-label': 'Partes do app', 'data-guia': '[aria-current]' }, [['desafio', 'Desafio'], ['metas', 'Metas']].map(([k, t]) => el('button', { type: 'button', 'data-k': 'aba-' + k, 'aria-current': qual === k ? 'page' : null, onclick: () => { aba = k; foco = ''; verPote = ''; pintar(); scrollTo(0, 0); } }, t)));
 }
 function frutas(m) {
   if (m.n > 60) { const b = el('div.barra', { 'aria-hidden': 'true' }, el('i')); b.firstChild.style.width = Math.min(100, m.feitos.length / m.n * 100) + '%'; return b; }
@@ -49,9 +49,9 @@ function frutas(m) {
 }
 function cartaoMeta(m) {
   const h = hoje(), D = emDobro(m), pode = h >= m.i, falta = premios(m).find(p => !p.ganho);
-  return el('article.meta', {}, el('header', {}, el('h2', {}, maiuscula(m.s)), el('p.conta', {}, el('b', {}, String(m.feitos.length)), ` de ${m.n}`)), frutas(m), el('p.sub', {}, prazo(m), falta && ` Na ${falta.em}ª vez, ${falta.t}.`),
-    premios(m).filter(p => p.ganho && !p.usado).map(p => el('div.faixa', {}, el('p', {}, el('b', {}, `Prêmio da ${p.em}ª vez: `), `${p.t}. É de vocês.`), el('button.leve', { type: 'button', 'data-k': 'usei' + p.b + m.id, onclick: () => anotar('g', m.id, { ...metaPura(m), u: m.u | p.b }) }, 'Já aproveitamos'))),
-    D && el('div.faixa', {}, el('p', {}, `Vocês dois lançaram em ${diaMes(D[0].d)}. Foi a mesma vez?`), el('div.fichas', {},
+  return el('article.meta', { 'data-k': 'cartao' + m.id }, el('header', {}, el('h2', {}, maiuscula(m.s)), el('p.conta', {}, el('b', {}, String(m.feitos.length)), ` de ${m.n}`)), frutas(m), el('p.sub', {}, prazo(m) + (falta ? ` Na ${falta.em}ª vez, ${falta.t}.` : '')),
+    premios(m).filter(p => p.ganho && !p.usado).map(p => el('div.faixa', { 'data-k': 'premio' + p.b + m.id }, el('p', {}, el('b', {}, `Prêmio da ${p.em}ª vez: `), `${p.t}. É de vocês.`), el('button.leve', { type: 'button', 'data-k': 'usei' + p.b + m.id, onclick: () => anotar('g', m.id, { ...metaPura(m), u: m.u | p.b }) }, 'Já aproveitamos'))),
+    D && el('div.faixa', { 'data-k': 'dobro' + m.id }, el('p', {}, `Vocês dois lançaram em ${diaMes(D[0].d)}. Foi a mesma vez?`), el('div.fichas', {},
       el('button', { type: 'button', 'data-k': 'mesma' + m.id, onclick: () => { const [x, y] = D, p = x.p || y.p ? { p: x.p || y.p } : {}; if (y.s && x.s !== y.s) anotar('r', x.id, { ...so(x), ...p, s: (x.s ? x.s + ' / ' : '') + y.s, o: 1, j: y.id }); else anotar('r', x.id, { ...so(x), ...p, o: 1, j: y.id }); anotar('r', y.id, { x: 1 }); } }, 'Foi, conte uma'), el('button', { type: 'button', 'data-k': 'duas' + m.id, onclick: () => anotar('r', D[1].id, { ...so(D[1]), o: 1 }) }, 'Foram duas'))),
     !acabou(m) && proxima(m),
     el('div.par', {}, pode && el('button.fiz', { type: 'button', 'data-k': 'fiz' + m.id, onclick: () => janelaLancar(m.id) }, 'Fizemos'), !acabou(m) && el('button', { type: 'button', 'data-k': 'vez' + m.id, onclick: () => { verPote = m.id; pintar(); scrollTo(0, 0); } }, vez(m) === est.lado ? 'Sua vez de escolher' : `Vez de ${nome(vez(m))}`)),
@@ -88,22 +88,25 @@ function janelaNova(id) {
   const oque = campo('m-oque', 'A meta', 'ir ao cinema', m && m.s, 50), vezes = campo('m-vezes', 'Quantas vezes', '12', m && String(m.n), 3, { ...num, oninput: () => meiar() });
   const meio = campo('m-meio', 'Prêmio do meio do caminho', 'uma pizza no sofá', m && m.pm, 50), fim = campo('m-fim', 'Prêmio do fim', 'uma viagem curta', m && m.pf, 50);
   let mexeu = !!(m && m.k); const qual = campo('m-k', 'Em qual vez vem o prêmio do meio', '6', m && m.k && String(m.k), 3, { ...num, oninput: () => { mexeu = true; } });
-  const linhaMeio = el('p', {}, 'Na vez ', qual, ', ', meio), meiar = () => { const n = +vezes.value || 12; if (!mexeu) qual.value = n > 1 ? Math.ceil(n / 2) : ''; linhaMeio.hidden = n < 2; palavra.textContent = n === 1 ? ' vez ' : ' vezes '; medir(qual); };
-  const premio = el('div.premios', { hidden: !(m && (m.pm || m.pf)) }, linhaMeio, el('p', {}, 'No fim, ', fim)), abrir = el('button.leve', { type: 'button', hidden: !premio.hidden, onclick: () => { premio.hidden = false; abrir.hidden = true; meio.focus(); } }, 'Combinar um prêmio');
-  const palavra = el('span', {}, ' vezes '), campos = [oque, vezes, quando, qual, meio, fim], ler = () => [campos.map(c => c.value), mexeu], leitor = el('span.so-leitor', { role: 'status' });
+  const linhaMeio = el('p', {}, 'Na vez ', qual, ', ', meio), meiar = () => { const n = +vezes.value || 12; if (!mexeu) qual.value = n > 1 ? Math.ceil(n / 2) : ''; mostrar(linhaMeio, n > 1); texto(palavra, n === 1 ? 'vez' : 'vezes'); medir(qual); };
+  const premio = el('div.premios', { hidden: !(m && (m.pm || m.pf)) }, linhaMeio, el('p', {}, 'No fim, ', fim)), abrir = el('button.leve', { type: 'button', hidden: !premio.hidden, onclick: () => { mostrar(premio, true); mostrar(abrir, false); meio.focus({ preventScroll: true }); } }, 'Combinar um prêmio');
+  const palavra = el('span', {}, 'vezes'), campos = [oque, vezes, quando, qual, meio, fim], ler = () => [campos.map(c => c.value), mexeu], leitor = el('span.so-leitor', { role: 'status' });
   const por = ([v, x]) => { campos.forEach((c, i) => { c.value = v[i]; medir(c); }); mexeu = x; meiar(); };
-  let antes = null, lado = 4, doDado = {}; const desfazer = el('button.leve', { type: 'button', hidden: true, onclick: () => { por(antes); desfazer.hidden = true; dado.focus(); } }, 'Desfazer');
+  /* o que estava escrito encolhe, a frase se rearruma e o novo cresce, um campo depois do outro */
+  const preencher = f => { const c = campos.filter(x => x.offsetWidth), g = c.map(x => [x, x.value, fantasma(x)]), l = [...new Set(c.map(x => x.closest('p')))]; const ir = i => i < l.length ? deslizar(l[i], () => ir(i + 1), c) : f(); ir(0);
+    let k = 0; for (const [x, v, z] of g) if (x.value !== v) { z.soltar(); mover(x, [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, offset: .4 }, { opacity: 1, transform: 'none' }], { ms: 520, curva: MOLA, espera: 60 + 70 * k++ }); } };
+  let antes = null, lado = 4, doDado = {}; const desfazer = el('button.leve', { type: 'button', hidden: true, onclick: () => { preencher(() => por(antes)); mostrar(desfazer, false); dado.focus({ preventScroll: true }); } }, 'Desfazer');
   const dado = !m && el('button.dado', { type: 'button', 'aria-label': 'Sortear uma sugestão', onclick: () => {
-    antes = ler(); const b = rolar(P), outra = (c, l) => { if (premio.hidden || (c.value.trim() && c.value !== doDado[c.id])) return; const o = l.filter(x => x !== c.value); c.value = doDado[c.id] = o[acaso(o.length)]; medir(c); };
-    oque.value = b.s; vezes.value = b.n; quando.value = String(prazoDe(P, b.p)); mexeu = false; [oque, vezes, quando].forEach(medir); meiar(); outra(meio, PREMIOS.meio); outra(fim, PREMIOS.fim);
-    desfazer.hidden = false; lado = (lado + 1 + acaso(5)) % 6; dado.replaceChildren(face(lado)); leitor.textContent = `${b.s}, ${b.n} vezes, ${P[+quando.value][0]}`;
+    antes = ler(); const b = rolar(P), outra = (c, l) => { if (!visivel(premio) || (c.value.trim() && c.value !== doDado[c.id])) return; const o = l.filter(x => x !== c.value); c.value = doDado[c.id] = o[acaso(o.length)]; medir(c); };
+    preencher(() => { oque.value = b.s; vezes.value = b.n; quando.value = String(prazoDe(P, b.p)); mexeu = false; [oque, vezes, quando].forEach(medir); meiar(); outra(meio, PREMIOS.meio); outra(fim, PREMIOS.fim); });
+    mostrar(desfazer, true); lado = (lado + 1 + acaso(5)) % 6; const nova = lado; mover(dado, [{ transform: 'none' }, { transform: 'translateY(-34px) rotate(210deg) scale(1.12)', offset: .4 }, { transform: 'translateY(0) rotate(360deg) scale(1.08,.86)', offset: .78 }, { transform: 'rotate(360deg)' }], { ms: 560, curva: 'ease-in-out' }); setTimeout(() => dado.replaceChildren(face(nova)), POUCO.matches ? 0 : 150); leitor.textContent = `${b.s}, ${b.n} vezes, ${P[+quando.value][0]}`;
   } }, face(lado));
   const d = janela(m ? 'Mudar a meta' : 'Nova meta', encaixar(el('form.frase', { novalidate: true, onsubmit: e => {
     e.preventDefault(); const s = oque.value.trim(), n = /^\d+$/.test(vezes.value.trim()) ? +vezes.value : 0;
     if (!s) { avisar('Falta dizer qual é a meta.'); oque.focus(); return; } if (n < 1 || n > LIMITE_VEZES) { avisar(`Quantas vezes? Use um número de 1 a ${LIMITE_VEZES}.`); vezes.focus(); return; }
     const pm = n > 1 ? meio.value.trim() : '', k = n > 1 ? Math.round(+qual.value) || 0 : 0; if (pm && (k < 1 || k >= n)) { avisar(`O prêmio do meio vem entre a 1ª e a ${n - 1}ª vez.`); qual.focus(); return; }
     const [, i, f] = P[+quando.value]; d.close(); anotar('g', id || novoId(), { s, n, i, f, k: pm ? k : 0, pm, pf: fim.value.trim(), u: m ? m.u : 0, w: m ? m.w : 0 }); avisar(m ? 'Meta mudada para os dois.' : 'Meta criada para os dois.');
-  } }, el('p', {}, 'A gente vai ', oque, ' ', vezes, palavra, quando), premio,
+  } }, el('p', {}, 'A gente vai ', oque, ' ', vezes, ' ', palavra, ' ', quando), premio,
     el('div.acoes', {}, abrir, desfazer), el('div.lancardado', {}, dado, el('button.forte', { type: 'submit' }, m ? 'Salvar' : 'Criar a meta')), leitor)));
   meiar();
 }
@@ -111,20 +114,20 @@ function botoesNota(v, ao) { return el('div.notas', { role: 'group', 'aria-label
 function janelaLancar(id) {
   const m = metas().find(x => x.id === id); if (!m) return; const ideia = pote(m).escolhida, h = hoje(), teto = h < m.f ? h : m.f, o = outro(est.lado);
   const dia = el('input', { type: 'date', id: 'l-dia', value: teto, min: m.i, max: teto }), frase = el('input', { id: 'l-frase', placeholder: 'o que vocês viram, onde foi, quem riu mais', maxlength: '60', autocomplete: 'off', value: ideia ? ideia.s : '' }), aviso = el('p.nota', { role: 'status', hidden: true }), bt = el('button.forte', { type: 'submit' }, 'Lançar');
-  let ciente = '', minha = 0; const tira = el('div'), notar = () => tira.replaceChildren(botoesNota(minha, v => { minha = v; notar(); })); notar(); const igual = () => { const n = metas().find(x => x.id === id); return n && n.feitos.find(r => r.d === dia.value); };
-  dia.addEventListener('change', () => { ciente = ''; aviso.hidden = true; bt.textContent = 'Lançar'; });
+  let ciente = '', minha = 0; const tira = el('div'), notar = () => casar(tira, [botoesNota(minha, v => { minha = v; notar(); })]); notar(); const igual = () => { const n = metas().find(x => x.id === id); return n && n.feitos.find(r => r.d === dia.value); };
+  dia.addEventListener('change', () => { ciente = ''; mostrar(aviso, false); texto(bt, 'Lançar'); });
   const d = janela(maiuscula(m.s), el('form.lancar', { novalidate: true, onsubmit: e => {
     e.preventDefault(); if (!DATA.test(dia.value) || dia.value < m.i || dia.value > teto) { avisar(`Escolha um dia entre ${diaMes(m.i)} e ${diaMes(teto)}.`); return; }
-    const ja = igual(); if (ja && ciente !== dia.value) { ciente = dia.value; aviso.textContent = `${ja.l === est.lado ? 'Você' : nome(o)} já lançou em ${diaMes(ja.d)}${ja.s ? `: “${ja.s}”` : ''}. Se foi outra vez, lance mesmo assim.`; aviso.hidden = false; bt.textContent = 'Foi outra, lançar'; return; }
+    const ja = igual(); if (ja && ciente !== dia.value) { ciente = dia.value; texto(aviso, `${ja.l === est.lado ? 'Você' : nome(o)} já lançou em ${diaMes(ja.d)}${ja.s ? `: “${ja.s}”` : ''}. Se foi outra vez, lance mesmo assim.`); mostrar(aviso, true); texto(bt, 'Foi outra, lançar'); return; }
     const rid = novoId(); d.close(); anotar('r', rid, { g: id, d: dia.value, l: est.lado, s: frase.value.trim(), ...(ideia && frase.value.toLowerCase().includes(ideia.s.toLowerCase()) ? { p: ideia.id } : {}), ...(ja ? { o: 1 } : {}) }); if (minha) anotar('n', rid, { v: minha }); const n = metas().find(x => x.id === id), g = premios(n).find(p => p.em === n.feitos.length); avisar(g ? `${n.feitos.length} de ${n.n}. Prêmio: ${g.t}!` : n.feitos.length === n.n ? 'Meta cumprida!' : `${n.feitos.length} de ${n.n}.`);
   } }, el('label', {}, 'Quando foi', dia), el('label', {}, 'Para lembrar depois', frase), el('div', {}, el('p.rot', {}, 'Sua nota'), tira), aviso, bt));
 }
 function janelaMeta(id) {
   const m = metas().find(x => x.id === id); if (!m) return;
   const lista = el('ul.lembrancas'), l = est.lado, o = outro(l); let aberta = '';
-  const encher = () => { const n = metas().find(x => x.id === id); lista.replaceChildren(...[...(n ? n.feitos : [])].reverse().map(r => {
+  const encher = () => { const n = metas().find(x => x.id === id); casar(lista, [...(n ? n.feitos : [])].reverse().map(r => {
     const a = nota(l, r), b = nota(o, r), notas = [a && `Você deu ${a}`, b && `${nome(o)} deu ${b}`].filter(Boolean).join(', '), abre = aberta === r.id;
-    return el('li', {}, el('header', {}, el('div', {}, el('b', {}, r.s || diaMes(r.d)), el('span.nota', {}, `${r.s ? diaMes(r.d) + '. ' : ''}${notas ? notas + '. ' : ''}${r.l === l ? 'Você lançou' : nome(r.l) + ' lançou'}.`)),
+    return el('li', { 'data-k': 'l' + r.id }, el('header', {}, el('div', {}, el('b', {}, r.s || diaMes(r.d)), el('span.nota', {}, `${r.s ? diaMes(r.d) + '. ' : ''}${notas ? notas + '. ' : ''}${r.l === l ? 'Você lançou' : nome(r.l) + ' lançou'}.`)),
       el('button.leve', { type: 'button', 'aria-label': `${a ? 'Mudar' : 'Dar nota'}, ${diaMes(r.d)}`, 'aria-expanded': String(abre), onclick: () => { aberta = abre ? '' : r.id; encher(); } }, abre ? 'Pronto' : a ? 'Mudar' : 'Dar nota')),
       abre && botoesNota(a, v => { anotar('n', r.id, { v }); aberta = ''; encher(); }),
       abre && el('button.leve', { type: 'button', onclick: () => { aberta = ''; anotar('r', r.id, { x: 1 }); encher(); avisar('Lançamento tirado.', 'Desfazer', () => { anotar('r', r.id, so(r)); if (lista.isConnected) encher(); }); } }, 'Tirar este lançamento'));

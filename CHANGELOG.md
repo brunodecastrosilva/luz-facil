@@ -1,5 +1,11 @@
 # Mudanças
 
+## 3.0.0
+- Tudo se move, sem saltos: o que entra cresce, o que sai encolhe até sumir e o que fica desliza para o lugar.
+- As telas trocam em cascata, as janelas nascem de onde o dedo tocou, e as frases se rearrumam palavra por palavra.
+- Festa só nos momentos raros: respingo no dia completo; chuva de laranjas no prêmio, na meta cumprida e no caixote cheio.
+- Com o Reduzir Movimento ligado, tudo vira um esmaecer curto. Sem sons, a pedido do Bruno.
+
 ## 2.2.0
 - O dado: na nova meta, um toque sorteia uma sugestão e preenche o quê, quantas vezes e o prazo. Não repete até o banco acabar, e dá para desfazer.
 

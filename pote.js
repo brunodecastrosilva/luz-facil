@@ -51,8 +51,8 @@ function janelaPote(id) {
   const achar = () => metas().find(x => x.id === id), m0 = achar(); if (!m0) return; const o = nome(outro(est.lado));
   const conta = el('p.sub'), lista = el('ul.lembrancas'), campo = el('input', { 'aria-label': 'Sua ideia', placeholder: 'um filme, um lugar, um plano', maxlength: '60', autocomplete: 'off' });
   const encher = () => { const m = achar(); if (!m) return; const l = pote(m).l, minhas = l.filter(i => i.l === est.lado), d = l.length - minhas.length;
-    conta.textContent = d ? `${o} pôs ${d} ${d === 1 ? 'ideia' : 'ideias'}. ${d === 1 ? 'Ela fica fechada' : 'Elas ficam fechadas'} até sair no sorteio.` : `${o} ainda não pôs ideias.`;
-    lista.replaceChildren(...[...minhas].reverse().map(i => el('li.ideia', {}, el('span', {}, i.s), el('button.leve', { type: 'button', 'aria-label': `Tirar ${i.s}`, onclick: () => { anotar('i', i.id, { x: 1 }); encher(); } }, 'Tirar')))); };
+    texto(conta, d ? `${o} pôs ${d} ${d === 1 ? 'ideia' : 'ideias'}. ${d === 1 ? 'Ela fica fechada' : 'Elas ficam fechadas'} até sair no sorteio.` : `${o} ainda não pôs ideias.`);
+    casar(lista, [...minhas].reverse().map(i => el('li.ideia', { 'data-k': 'i' + i.id }, el('span', {}, i.s), el('button.leve', { type: 'button', 'aria-label': `Tirar ${i.s}`, onclick: () => { anotar('i', i.id, { x: 1 }); encher(); } }, 'Tirar')))); };
   janela(`Pote: ${m0.s}`, el('form', { onsubmit: e => {
     e.preventDefault(); const s = campo.value.trim(); if (!s) { avisar('Falta escrever a ideia.'); campo.focus(); return; }
     if (pote(achar()).l.some(i => i.l === est.lado && i.s.toLowerCase() === s.toLowerCase())) { avisar('Essa você já pôs.'); return; }
