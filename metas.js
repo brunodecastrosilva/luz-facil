@@ -8,14 +8,14 @@ const novoId = () => [...crypto.getRandomValues(new Uint8Array(9))].map(b => (b 
 const lancou = l => l === 'b' ? 'b' : 'a';
 function limparMetas(o) {
   o = o && typeof o === 'object' ? o : {}; const r = { g: {}, r: {}, n: {} };
-  for (const [id, m] of Object.entries(o.g || {}).slice(0, 200)) if (ID.test(id) && m) { if (m.x) r.g[id] = { x: 1, t: T(m.t) }; else if (DATA.test(m.i) && DATA.test(m.f) && m.i <= m.f) r.g[id] = { s: S(m.s, 50) || 'Meta', n: Math.max(1, Math.min(LIMITE_VEZES, Math.round(m.n) || 1)), i: m.i, f: m.f, k: Math.max(0, Math.min(LIMITE_VEZES, Math.round(m.k) || 0)), pm: S(m.pm, 50), pf: S(m.pf, 50), u: [1, 2, 3].includes(m.u) ? m.u : 0, t: T(m.t) }; }
-  for (const [id, m] of Object.entries(o.r || {}).slice(0, 3000)) if (ID.test(id) && m) { if (m.x) r.r[id] = { x: 1, t: T(m.t) }; else if (ID.test(m.g) && DATA.test(m.d)) { r.r[id] = { g: m.g, d: m.d, l: lancou(m.l), s: S(m.s, 60), t: T(m.t) }; if (m.o) r.r[id].o = 1; if (ID.test(m.j)) r.r[id].j = m.j; } }
+  for (const [id, m] of Object.entries(o.g || {}).slice(0, 200)) if (ID.test(id) && m) { if (m.x) r.g[id] = { x: 1, t: T(m.t) }; else if (DATA.test(m.i) && DATA.test(m.f) && m.i <= m.f) r.g[id] = { s: S(m.s, 50) || 'Meta', n: Math.max(1, Math.min(LIMITE_VEZES, Math.round(m.n) || 1)), i: m.i, f: m.f, k: Math.max(0, Math.min(LIMITE_VEZES, Math.round(m.k) || 0)), pm: S(m.pm, 50), pf: S(m.pf, 50), u: [1, 2, 3].includes(m.u) ? m.u : 0, w: m.w ? 1 : 0, t: T(m.t) }; }
+  for (const [id, m] of Object.entries(o.r || {}).slice(0, 3000)) if (ID.test(id) && m) { if (m.x) r.r[id] = { x: 1, t: T(m.t) }; else if (ID.test(m.g) && DATA.test(m.d)) { r.r[id] = { g: m.g, d: m.d, l: lancou(m.l), s: S(m.s, 60), t: T(m.t) }; if (m.o) r.r[id].o = 1; if (ID.test(m.j)) r.r[id].j = m.j; if (ID.test(m.p)) r.r[id].p = m.p; } }
   for (const [id, m] of Object.entries(o.n || {}).slice(0, 3000)) if (ID.test(id) && m && m.v >= 1 && m.v <= 5) r.n[id] = { v: Math.round(m.v), t: T(m.t) };
-  return r;
+  limparPote(o, r); return r;
 }
 function juntarMetas(x, y) {
-  x = limparMetas(x); y = limparMetas(y); const r = { g: { ...x.g }, r: { ...x.r }, n: { ...x.n } };
-  for (const k of ['g', 'r', 'n']) for (const id in y[k]) if (!r[k][id] || y[k][id].t > r[k][id].t) r[k][id] = y[k][id]; return r;
+  x = limparMetas(x); y = limparMetas(y); const r = { g: { ...x.g }, r: { ...x.r }, n: { ...x.n }, i: { ...x.i }, e: { ...x.e }, z: { ...x.z } };
+  for (const k of ['g', 'r', 'n', 'i', 'e', 'z']) for (const id in y[k]) if (!r[k][id] || y[k][id].t > r[k][id].t) r[k][id] = y[k][id]; return r;
 }
 /* o que os dois veem */
 function metas() {
@@ -26,7 +26,7 @@ function metas() {
 }
 /* a nota é de cada um e mora no campo de quem deu; j é o lançamento que foi juntado a este */
 const nota = (l, x) => { const n = (est['m' + l] || {}).n || {}, v = n[x.id] || n[x.j]; return v ? v.v : 0; };
-function anotar(k, id, v) { const c = 'm' + est.lado, m = limparMetas(est[c]); m[k][id] = { ...v, t: Math.max(APP.agora(), ((juntarMetas(est.ma, est.mb)[k][id] || {}).t || 0) + 1) }; for (const r in m.r) if ((m.g[m.r[r].g] || {}).x) delete m.r[r]; est[c] = m; sujar(c); }
+function anotar(k, id, v) { const c = 'm' + est.lado, m = limparMetas(est[c]); m[k][id] = { ...v, t: Math.max(APP.agora(), ((juntarMetas(est.ma, est.mb)[k][id] || {}).t || 0) + 1) }; for (const q of ['r', 'i']) for (const r in m[q]) if ((m.g[m[q][r].g] || {}).x) delete m[q][r]; est[c] = m; sujar(c); }
 
 const diaMes = s => data(s).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' }) + (s.slice(0, 4) === hoje().slice(0, 4) ? '' : ' de ' + s.slice(0, 4));
 function prazo(m) {
@@ -52,7 +52,8 @@ function cartaoMeta(m) {
   return el('article.meta', {}, el('h2', {}, maiuscula(m.s)), el('p.conta', {}, el('b', {}, String(m.feitos.length)), ` de ${m.n}`), frutas(m), el('p', {}, prazo(m)),
     premios(m).map(p => p.ganho && !p.usado ? el('div.faixa', {}, el('p', {}, el('b', {}, `Prêmio da ${p.em}ª vez: `), `${p.t}. É de vocês.`), el('button.leve', { type: 'button', 'data-k': 'usei' + p.b + m.id, onclick: () => anotar('g', m.id, { ...metaPura(m), u: m.u | p.b }) }, 'Já aproveitamos')) : el('p.sub', {}, `Na ${p.em}ª vez: ${p.t}${p.usado ? ', já aproveitado' : ''}.`)),
     D && el('div.faixa', {}, el('p', {}, `Vocês dois lançaram em ${diaMes(D[0].d)}. Foi a mesma vez?`), el('div.fichas', {},
-      el('button', { type: 'button', 'data-k': 'mesma' + m.id, onclick: () => { const [x, y] = D; if (y.s && x.s !== y.s) anotar('r', x.id, { ...so(x), s: (x.s ? x.s + ' / ' : '') + y.s, o: 1, j: y.id }); else anotar('r', x.id, { ...so(x), o: 1, j: y.id }); anotar('r', y.id, { x: 1 }); } }, 'Foi, conte uma'), el('button', { type: 'button', 'data-k': 'duas' + m.id, onclick: () => anotar('r', D[1].id, { ...so(D[1]), o: 1 }) }, 'Foram duas'))),
+      el('button', { type: 'button', 'data-k': 'mesma' + m.id, onclick: () => { const [x, y] = D, p = x.p || y.p ? { p: x.p || y.p } : {}; if (y.s && x.s !== y.s) anotar('r', x.id, { ...so(x), ...p, s: (x.s ? x.s + ' / ' : '') + y.s, o: 1, j: y.id }); else anotar('r', x.id, { ...so(x), ...p, o: 1, j: y.id }); anotar('r', y.id, { x: 1 }); } }, 'Foi, conte uma'), el('button', { type: 'button', 'data-k': 'duas' + m.id, onclick: () => anotar('r', D[1].id, { ...so(D[1]), o: 1 }) }, 'Foram duas'))),
+    blocoPote(m),
     pode && el('button.forte', { type: 'button', 'data-k': 'fiz' + m.id, onclick: () => janelaLancar(m.id) }, 'Fizemos'),
     el('button.leve', { type: 'button', 'data-k': 'ver' + m.id, onclick: () => janelaMeta(m.id) }, m.feitos.length ? (acabou(m) ? 'Ver a retrospectiva' : 'Ver as lembranças') : 'Mudar a meta'));
 }
@@ -87,21 +88,21 @@ function janelaNova(id) {
     e.preventDefault(); const s = oque.value.trim(), n = /^\d+$/.test(vezes.value.trim()) ? +vezes.value : 0;
     if (!s) { avisar('Falta dizer qual é a meta.'); oque.focus(); return; } if (n < 1 || n > LIMITE_VEZES) { avisar(`Quantas vezes? Use um número de 1 a ${LIMITE_VEZES}.`); vezes.focus(); return; }
     const pm = n > 1 ? meio.value.trim() : '', k = n > 1 ? Math.round(+qual.value) || 0 : 0; if (pm && (k < 1 || k >= n)) { avisar(`O prêmio do meio vem entre a 1ª e a ${n - 1}ª vez.`); qual.focus(); return; }
-    const [, i, f] = P[+quando.value]; d.close(); anotar('g', id || novoId(), { s, n, i, f, k: pm ? k : 0, pm, pf: fim.value.trim(), u: m ? m.u : 0 }); avisar(m ? 'Meta mudada para os dois.' : 'Meta criada para os dois.');
+    const [, i, f] = P[+quando.value]; d.close(); anotar('g', id || novoId(), { s, n, i, f, k: pm ? k : 0, pm, pf: fim.value.trim(), u: m ? m.u : 0, w: m ? m.w : 0 }); avisar(m ? 'Meta mudada para os dois.' : 'Meta criada para os dois.');
   } }, el('p', {}, quando, ' a gente vai ', oque, ' ', vezes, ' vezes'),
     !m && el('div.fichas.ideias', { role: 'group', 'aria-label': 'Ideias' }, IDEIAS.map(([s, n]) => el('button', { type: 'button', onclick: () => { oque.value = s; vezes.value = n; meiar(); } }, `${s}, ${n}`))),
     linhaMeio, el('p', {}, 'E, no fim, ', fim), el('button.forte', { type: 'submit' }, m ? 'Salvar' : 'Criar a meta')));
 }
 function botoesNota(v, ao) { return el('div.notas', { role: 'group', 'aria-label': 'Sua nota, de 1 a 5' }, [1, 2, 3, 4, 5].map(n => el('button', { type: 'button', 'aria-pressed': String(v === n), onclick: () => ao(n) }, String(n)))); }
 function janelaLancar(id) {
-  const m = metas().find(x => x.id === id); if (!m) return; const h = hoje(), teto = h < m.f ? h : m.f, o = outro(est.lado);
-  const dia = el('input', { type: 'date', id: 'l-dia', value: teto, min: m.i, max: teto }), frase = el('input', { id: 'l-frase', placeholder: 'o que vocês viram, onde foi, quem riu mais', maxlength: '60', autocomplete: 'off' }), aviso = el('p.nota', { role: 'status', hidden: true }), bt = el('button.forte', { type: 'submit' }, 'Lançar');
+  const m = metas().find(x => x.id === id); if (!m) return; const ideia = pote(m).escolhida, h = hoje(), teto = h < m.f ? h : m.f, o = outro(est.lado);
+  const dia = el('input', { type: 'date', id: 'l-dia', value: teto, min: m.i, max: teto }), frase = el('input', { id: 'l-frase', placeholder: 'o que vocês viram, onde foi, quem riu mais', maxlength: '60', autocomplete: 'off', value: ideia ? ideia.s : '' }), aviso = el('p.nota', { role: 'status', hidden: true }), bt = el('button.forte', { type: 'submit' }, 'Lançar');
   let ciente = '', minha = 0; const tira = el('div'), notar = () => tira.replaceChildren(botoesNota(minha, v => { minha = v; notar(); })); notar(); const igual = () => { const n = metas().find(x => x.id === id); return n && n.feitos.find(r => r.d === dia.value); };
   dia.addEventListener('change', () => { ciente = ''; aviso.hidden = true; bt.textContent = 'Lançar'; });
   const d = janela(maiuscula(m.s), el('form.lancar', { novalidate: true, onsubmit: e => {
     e.preventDefault(); if (!DATA.test(dia.value) || dia.value < m.i || dia.value > teto) { avisar(`Escolha um dia entre ${diaMes(m.i)} e ${diaMes(teto)}.`); return; }
     const ja = igual(); if (ja && ciente !== dia.value) { ciente = dia.value; aviso.textContent = `${ja.l === est.lado ? 'Você' : nome(o)} já lançou em ${diaMes(ja.d)}${ja.s ? `: “${ja.s}”` : ''}. Se foi outra vez, lance mesmo assim.`; aviso.hidden = false; bt.textContent = 'Foi outra, lançar'; return; }
-    const rid = novoId(); d.close(); anotar('r', rid, { g: id, d: dia.value, l: est.lado, s: frase.value.trim(), ...(ja ? { o: 1 } : {}) }); if (minha) anotar('n', rid, { v: minha }); const n = metas().find(x => x.id === id), g = premios(n).find(p => p.em === n.feitos.length); avisar(g ? `${n.feitos.length} de ${n.n}. Prêmio: ${g.t}!` : n.feitos.length === n.n ? 'Meta cumprida!' : `${n.feitos.length} de ${n.n}.`);
+    const rid = novoId(); d.close(); anotar('r', rid, { g: id, d: dia.value, l: est.lado, s: frase.value.trim(), ...(ideia && frase.value.toLowerCase().includes(ideia.s.toLowerCase()) ? { p: ideia.id } : {}), ...(ja ? { o: 1 } : {}) }); if (minha) anotar('n', rid, { v: minha }); const n = metas().find(x => x.id === id), g = premios(n).find(p => p.em === n.feitos.length); avisar(g ? `${n.feitos.length} de ${n.n}. Prêmio: ${g.t}!` : n.feitos.length === n.n ? 'Meta cumprida!' : `${n.feitos.length} de ${n.n}.`);
   } }, el('label', {}, 'Quando foi', dia), el('label', {}, 'Para lembrar depois', frase), el('div', {}, el('p.rot', {}, 'Sua nota'), tira), aviso, bt));
 }
 function janelaMeta(id) {

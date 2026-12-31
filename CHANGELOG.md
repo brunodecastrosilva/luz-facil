@@ -1,5 +1,10 @@
 # Mudanças
 
+## 1.4.0
+- Pote de ideias em cada meta: cada um põe as suas, e as do par ficam fechadas até saírem no sorteio.
+- Vez de escolher: o app sorteia três ideias e quem está na vez fica com uma. A vez alterna a cada lançamento.
+- Um veto por mês para cada um: a escolha recusada volta para o pote, e quem está na vez fica com outra.
+
 ## 1.3.0
 - Prêmio no meio do caminho e prêmio do fim em cada meta.
 - Lembranças com a nota de cada um e retrospectiva quando a meta ou o prazo termina.
