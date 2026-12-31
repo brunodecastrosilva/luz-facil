@@ -1,6 +1,6 @@
 /* Metade da Laranja · um desafio a dois, um gomo por dia. */
 'use strict';
-const VERSAO = '1.2.0', CHAVE = 'laranja.v1';
+const VERSAO = '1.3.0', CHAVE = 'laranja.v1';
 
 /* ---------- datas, sempre no fuso do aparelho ---------- */
 const APP = { agora: () => Date.now() };
@@ -23,7 +23,11 @@ function el(tag, at = {}, ...filhos) {
 }
 const svg = (t, at = {}, ...f) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in at) e.setAttribute(k, at[k]); e.append(...f); return e; };
 const $ = id => document.getElementById(id);
-let tAviso; function avisar(t) { const a = $('aviso'), js = document.querySelectorAll('dialog[open]'); (js[js.length - 1] || document.body).append(a); a.textContent = t; a.classList.add('on'); clearTimeout(tAviso); tAviso = setTimeout(() => a.classList.remove('on'), 4200); }
+let tAviso; function avisar(t, acao, fazer) {
+  const a = $('aviso'), js = document.querySelectorAll('dialog[open]'); (js[js.length - 1] || document.body).append(a); a.replaceChildren(t);
+  if (acao) a.append(el('button', { type: 'button', onclick: () => { a.classList.remove('on'); fazer(); } }, acao));
+  a.classList.add('on'); clearTimeout(tAviso); tAviso = setTimeout(() => a.classList.remove('on'), acao ? 7000 : 4200);
+}
 
 /* ---------- estado ---------- */
 const ZERO = () => ({ seg: '', lado: 'a', criado: false, com: null, a: {}, b: {}, ma: {}, mb: {}, sujo: [] });

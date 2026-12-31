@@ -1,5 +1,11 @@
 # Mudanças
 
+## 1.3.0
+- Prêmio no meio do caminho e prêmio do fim em cada meta.
+- Lembranças com a nota de cada um e retrospectiva quando a meta ou o prazo termina.
+- Lançamento tirado por engano pode ser desfeito.
+- Saiu o cálculo de ritmo das metas.
+
 ## 1.2.0
 - Metas de casal, como ir ao cinema 12 vezes em 2027: um contador só, que qualquer um dos dois alimenta. Elas não somem quando o desafio muda.
 - Cada lançamento guarda o dia, quem lançou e uma frase para lembrar.

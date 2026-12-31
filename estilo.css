@@ -69,3 +69,9 @@ dialog[open]{display:grid;gap:14px;animation:sobe .28s var(--curva)}@keyframes s
 .lancar label{display:grid;gap:4px;font-weight:600}.lancar input{width:100%;min-width:0;height:48px;border:0;border-bottom:3px solid var(--a);border-radius:0;background:none;color:var(--a2);font-weight:700;padding:0 2px;-webkit-appearance:none;appearance:none}
 .lembrancas{list-style:none;margin:0;padding:0;display:grid;gap:12px;max-height:44dvh;overflow:auto}.lembrancas li{display:flex;justify-content:space-between;align-items:start;gap:12px}.lembrancas div{display:grid;min-width:0;overflow-wrap:anywhere}.lembrancas .leve{flex:none;margin-top:-8px}
 @media(min-width:860px){#app{grid-template-rows:auto 1fr auto}.abas{grid-column:1/-1;width:320px;justify-self:center}.abas~.palco{grid-row:2/4}.metas{grid-column:1/-1;grid-row:2;align-self:start}.grade{grid-template-columns:repeat(2,minmax(0,1fr))}.metas>button{max-width:320px}}
+.frutas .premio{outline:2px solid var(--creme);outline-offset:2px}.faixa .leve{justify-self:start}
+.frase #m-k{width:3em}.frase #m-meio,.frase #m-fim{width:100%}.rot{font-weight:600;margin-bottom:6px}
+.notas{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.notas button{min-height:46px;border:0;border-radius:23px;background:var(--folha3);font-weight:700}.notas [aria-pressed=true]{background:var(--a);color:var(--tinta)}
+.lembrancas li{display:grid;gap:4px;padding-bottom:10px;border-bottom:1px solid var(--folha3)}.lembrancas .acoes{display:flex;gap:20px}.lembrancas .leve{margin:0}.lembrancas .notas{display:grid}
+.retro{display:grid;gap:8px;padding:14px 16px;border-radius:16px;background:var(--folha)}
+#aviso button{min-height:44px;margin:-8px -8px -8px 12px;padding:0 10px;border:0;background:none;font-weight:800;text-decoration:underline}
