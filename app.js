@@ -1,6 +1,6 @@
 /* Metade da Laranja · um desafio a dois numa laranja só: cada dia é um gomo, e cada um enche a sua metade. */
 'use strict';
-const VERSAO = '3.3.0', CHAVE = 'laranja.v1';
+const VERSAO = '3.4.0', CHAVE = 'laranja.v1';
 
 /* ---------- datas, sempre no fuso do aparelho ---------- */
 const APP = { agora: () => Date.now() };
@@ -274,7 +274,10 @@ function frase(com, aoEnviar, botao, trava) { // o combinado é uma frase com la
     el('button.forte', { type: 'submit' }, botao));
   arrumar(); if (trava) qual.disabled = true; if (!est.com) form.cab = [fichas, previa]; return encaixar(form);
 }
-const topo = (t, ...d) => el('header', {}, el('h1', {}, t), ...d);
+const botaoTema = () => el('button.tema', { type: 'button', 'data-k': 'tema', 'data-seco': '', 'aria-label': rotuloTema(), onclick: virarTema }, svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' },
+  svg('mask', { id: 'lua' }, svg('rect', { width: '24', height: '24', fill: '#fff' }), svg('circle', { class: 'corte', cx: '17', cy: '7.5', r: '8', fill: '#000' })), svg('g', { mask: 'url(#lua)' }, svg('circle', { class: 'disco', cx: '12', cy: '12', r: '10' })),
+  svg('path', { class: 'raios', d: 'M12 1.5v1.6M12 20.9v1.6M1.5 12h1.6M20.9 12h1.6M4.6 4.6l1.1 1.1M18.3 18.3l1.1 1.1M4.6 19.4l1.1-1.1M18.3 5.7l1.1-1.1' })));
+const topo = (t, ...d) => el('header.topo', {}, el('h1', {}, t), el('div.cantos', {}, ...d, botaoTema()));
 
 function telaInicio() {
   const f = frase(null, f => {

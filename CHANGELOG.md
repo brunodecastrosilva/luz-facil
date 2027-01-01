@@ -1,5 +1,9 @@
 # Mudanças
 
+## 3.4.0
+- Cores novas: a paleta Folha, com modo claro e escuro. O botão de sol/lua, no alto das telas, troca o modo com a cor se abrindo em círculo.
+- Na primeira vez, o app segue o modo do aparelho. Depois do toque, vale a escolha de cada celular.
+
 ## 3.3.0
 - Até três desafios ao mesmo tempo: "Somar outro desafio", em Combinado. Uma laranja por vez na tela; deslize para o lado ou toque no nome para ver a outra.
 - Um ponto no nome mostra em qual desafio falta marcar hoje. Dá para tirar um desafio sem mexer nos outros.
