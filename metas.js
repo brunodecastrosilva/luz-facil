@@ -10,18 +10,24 @@ function limparMetas(o) {
   for (const [id, m] of Object.entries(o.g || {}).slice(0, 200)) if (ID.test(id) && m) { if (m.x) r.g[id] = { x: 1, t: T(m.t) }; else if (DATA.test(m.i) && DATA.test(m.f) && m.i <= m.f) r.g[id] = { s: S(m.s, 50) || 'Meta', n: Math.max(1, Math.min(LIMITE_VEZES, Math.round(m.n) || 1)), i: m.i, f: m.f, k: Math.max(0, Math.min(LIMITE_VEZES, Math.round(m.k) || 0)), pm: S(m.pm, 50), pf: S(m.pf, 50), u: [1, 2, 3].includes(m.u) ? m.u : 0, w: m.w ? 1 : 0, c: m.c ? 1 : 0, t: T(m.t) }; }
   for (const [id, m] of Object.entries(o.r || {}).slice(0, 3000)) if (ID.test(id) && m) { if (m.x) r.r[id] = { x: 1, t: T(m.t) }; else if (ID.test(m.g) && DATA.test(m.d)) { r.r[id] = { g: m.g, d: m.d, l: lancou(m.l), s: S(m.s, 60), t: T(m.t) }; if (m.o) r.r[id].o = 1; if (ID.test(m.j)) r.r[id].j = m.j; if (ID.test(m.p)) r.r[id].p = m.p; } }
   for (const [id, m] of Object.entries(o.n || {}).slice(0, 3000)) if (ID.test(id) && m && m.v >= 1 && m.v <= 5) r.n[id] = { v: Math.round(m.v), t: T(m.t) };
-  limparPote(o, r); return r;
+  limparPote(o, r);
+  /* os desafios a mais: h é o combinado, v são as marcas de quem é dono do campo */
+  r.h = {}; r.v = {};
+  for (const [id, c] of Object.entries(o.h || {}).sort(([, x], [, y]) => T((y || {}).t) - T((x || {}).t)).slice(0, 60)) if (ID.test(id) && c) { if (c.x) r.h[id] = { x: 1, t: T(c.t) }; else { const l = limparCom(c); if (l) r.h[id] = { ...l, o: T(c.o) }; } }
+  for (const [id, p] of Object.entries(o.v || {}).slice(0, 120)) if (ID.test(id) && !(r.h[id] || {}).x) r.v[id] = limparPessoa(p, null);
+  return r;
 }
 function juntarMetas(x, y) {
-  x = limparMetas(x); y = limparMetas(y); const r = { g: { ...x.g }, r: { ...x.r }, n: { ...x.n }, i: { ...x.i }, e: { ...x.e }, z: { ...x.z } };
-  for (const k of ['g', 'r', 'n', 'i', 'e', 'z']) for (const id in y[k]) if (!r[k][id] || y[k][id].t > r[k][id].t) r[k][id] = y[k][id]; return r;
+  x = limparMetas(x); y = limparMetas(y); const r = { g: { ...x.g }, r: { ...x.r }, n: { ...x.n }, i: { ...x.i }, e: { ...x.e }, z: { ...x.z }, h: { ...x.h }, v: { ...x.v } };
+  for (const id in y.v) r.v[id] = r.v[id] ? juntar(r.v[id], y.v[id], null) : y.v[id];
+  for (const k of ['g', 'r', 'n', 'i', 'e', 'z', 'h']) for (const id in y[k]) if (!r[k][id] || y[k][id].t > r[k][id].t) r[k][id] = y[k][id]; return r;
 }
 /* o que os dois veem */
 function metas() {
   const j = juntarMetas(est.ma, est.mb), l = Object.entries(j.g).filter(([, m]) => !m.x).map(([id, m]) => ({ id, ...m, feitos: [] })), por = Object.fromEntries(l.map(m => [m.id, m]));
   for (const [id, r] of Object.entries(j.r)) if (!r.x && por[r.g]) por[r.g].feitos.push({ id, ...r });
   for (const m of l) m.feitos.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : a.t - b.t);
-  return l.sort((a, b) => parada(b) - parada(a) || (a.f < hoje()) - (b.f < hoje()) || (a.f < b.f ? -1 : a.f > b.f ? 1 : a.s < b.s ? -1 : 1));
+  return l.sort((a, b) => semPrazo(b) - semPrazo(a) || (a.f < hoje()) - (b.f < hoje()) || (a.f < b.f ? -1 : a.f > b.f ? 1 : a.s < b.s ? -1 : 1));
 }
 /* a nota é de cada um e mora no campo de quem deu; j é o lançamento que foi juntado a este */
 const nota = (l, x) => { const n = (est['m' + l] || {}).n || {}, v = n[x.id] || n[x.j]; return v ? v.v : 0; };
@@ -29,13 +35,11 @@ function anotar(k, id, v) { const c = 'm' + est.lado, m = limparMetas(est[c]); m
 
 const SEM_PRAZO = '9999-12-31';
 const diaMes = s => data(s).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' }) + (s.slice(0, 4) === hoje().slice(0, 4) ? '' : ' de ' + s.slice(0, 4));
-/* meta sem prazo não tem data que cobre: depois de duas semanas sem lançamento, ela sobe na lista e avisa na aba */
-const diasParada = m => Math.round((data(hoje()) - data(m.feitos.length ? m.feitos[m.feitos.length - 1].d : m.i)) / 864e5);
-const parada = m => +(m.f === SEM_PRAZO && !m.c && !cumprida(m) && diasParada(m) >= 14);
-const quantoTempo = n => n < 60 ? `${Math.floor(n / 7)} semanas` : `${Math.floor(n / 30)} meses`;
+/* toda meta tem prazo. As criadas quando dava para deixar sem continuam valendo, e pedem um */
+const semPrazo = m => +(m.f === SEM_PRAZO && !m.c && !cumprida(m));
 const vencida = m => !cumprida(m) && !m.c && hoje() > m.f;
 function prazo(m) {
-  const h = hoje(); if (m.feitos.length >= m.n) return 'Meta cumprida. Essa é de vocês.'; if (m.f === SEM_PRAZO && h >= m.i) return parada(m) ? `Sem prazo e parada há ${quantoTempo(diasParada(m))}. Que tal nesta semana?` : 'Sem prazo.';
+  const h = hoje(); if (m.feitos.length >= m.n) return 'Meta cumprida. Essa é de vocês.'; if (m.f === SEM_PRAZO) return 'Ainda sem prazo.';
   return h < m.i ? (h === mais(m.i, -1) ? 'Começa amanhã.' : `Começa em ${diaMes(m.i)}.`) : h > m.f ? `O prazo acabou em ${diaMes(m.f)}.` : `Até ${diaMes(m.f)}.`;
 }
 /* os prêmios combinados: o do meio e o do fim; u guarda os que o casal já aproveitou (1 = meio, 2 = fim) */
@@ -46,7 +50,7 @@ const emDobro = m => { for (let i = 0; i < m.feitos.length; i++) for (let j = i 
 
 /* ---------- tela ---------- */
 function abas(qual) {
-  const pede = qual !== 'metas' && metas().some(m => parada(m) || vencida(m));
+  const pede = qual !== 'metas' && metas().some(m => semPrazo(m) || vencida(m));
   return el('nav.abas', { 'aria-label': 'Partes do app', 'data-guia': '[aria-current]' }, [['desafio', 'Desafio'], ['metas', 'Metas']].map(([k, t]) => el('button', { type: 'button', 'data-k': 'aba-' + k, 'data-seco': '', 'aria-current': qual === k ? 'page' : null, onclick: () => { aba = k; foco = ''; verPote = ''; pintar(); scrollTo(0, 0); } }, t, k === 'metas' && pede ? el('i.ponto', { role: 'img', 'aria-label': 'Tem meta esperando vocês' }) : null)));
 }
 function frutas(m) {
@@ -58,6 +62,7 @@ function cartaoMeta(m) {
   const h = hoje(), D = emDobro(m), pode = h >= m.i && !cumprida(m), falta = premios(m).find(p => !p.ganho);
   return el('article.meta', { 'data-k': 'cartao' + m.id }, el('header', {}, el('h2', {}, maiuscula(m.s)), el('p.conta', {}, el('b', {}, String(m.feitos.length)), ` de ${m.n}`)), frutas(m), el('p.sub', {}, prazo(m) + (falta ? ` Na ${falta.em}ª vez, ${falta.t}.` : '')),
     premiosGanhos(m, p => `Prêmio da ${p.em}ª vez: `),
+    semPrazo(m) > 0 && el('div.faixa', { 'data-k': 'semprazo' + m.id }, el('p', {}, 'Toda meta precisa de um prazo. Até quando vai esta?'), el('button.leve', { type: 'button', 'data-k': 'daprazo' + m.id, onclick: () => janelaNova(m.id) }, 'Escolher o prazo')),
     D && el('div.faixa', { 'data-k': 'dobro' + m.id }, el('p', {}, `Vocês dois lançaram em ${diaMes(D[0].d)}. Foi a mesma vez?`), el('div.fichas', {},
       el('button', { type: 'button', 'data-k': 'mesma' + m.id, onclick: () => { const [x, y] = D, p = x.p || y.p ? { p: x.p || y.p } : {}; if (y.s && x.s !== y.s) anotar('r', x.id, { ...so(x), ...p, s: (x.s ? x.s + ' / ' : '') + y.s, o: 1, j: y.id }); else anotar('r', x.id, { ...so(x), ...p, o: 1, j: y.id }); anotar('r', y.id, { x: 1 }); } }, 'Foi, conte uma'), el('button', { type: 'button', 'data-k': 'duas' + m.id, onclick: () => anotar('r', D[1].id, { ...so(D[1]), o: 1 }) }, 'Foram duas'))),
     !acabou(m) && proxima(m),
@@ -110,7 +115,7 @@ const prazos = () => {
   for (const n of [1, 2, 3, 5]) por(H, n === 1 ? 'em 1 ano' : `em ${n} anos`, h, mais(maisMeses(h, n * 12), -1));
   for (const [t, d] of [['o Dia dos Namorados', '-06-12'], ['o Natal', '-12-25']]) por(D, 'até ' + t, h, (mais(h, 7) <= a + d ? a : a + 1) + d);
   for (let k = 1; k <= 11; k++) { const y = a + Math.floor((me - 1 + k) / 12), x = (me - 1 + k) % 12 + 1, i = `${y}-${dois(x)}-01`; por(M, 'em ' + data(i).toLocaleDateString('pt-BR', { month: 'long' }) + (y === a ? '' : ' de ' + y), i, fimMes(y, x)); }
-  r.push(['até uma data', h, '', J, 'f'], ['entre duas datas', '', '', J, 'if'], ['sem prazo', h, SEM_PRAZO, J]); return r;
+  r.push(['até uma data', h, '', J, 'f'], ['entre duas datas', '', '', J, 'if']); return r;
 };
 /* o dado: não repete até o banco acabar, e pula o que já é meta */
 let vistas = null; const DADO = 'laranja-dado', acaso = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
@@ -119,8 +124,8 @@ let vistas = null; const DADO = 'laranja-dado', acaso = n => crypto.getRandomVal
 const BASE = { a: [365, .4, 5.2], 6: [182, .4, 2.2], 3: [91, .3, 2.2], m: [30, .2, 2.2] };
 function prazoDoDado(P, b) {
   const [base, lo, hi] = BASE[b.p], h = hoje(), dura = ([, i, f]) => Math.round((data(f) - data(i > h ? i : h)) / 864e5) + 1;
-  const serve = P.map((p, i) => [p, i]).filter(([p]) => !p[4] && p[3] !== 'Como está' && (p[2] === SEM_PRAZO || (dura(p) >= base * lo && dura(p) <= base * hi))), gr = [...new Set(serve.map(([p]) => p[3]))], g = gr[acaso(gr.length)], l = serve.filter(([p]) => p[3] === g), [p, i] = l[acaso(l.length)];
-  if (p[2] === SEM_PRAZO) return [i, b.n]; const d = dura(p); let n = +b.n > 2 ? Math.max(1, Math.round(b.n * d / base)) : +b.n; if (n > 20) n = Math.round(n / 5) * 5; return [i, Math.min(n, d, LIMITE_VEZES)];
+  const serve = P.map((p, i) => [p, i]).filter(([p]) => !p[4] && p[3] !== 'Como está' && dura(p) >= base * lo && dura(p) <= base * hi), gr = [...new Set(serve.map(([p]) => p[3]))], g = gr[acaso(gr.length)], l = serve.filter(([p]) => p[3] === g), [p, i] = l[acaso(l.length)];
+  const d = dura(p); let n = +b.n > 2 ? Math.max(1, Math.round(b.n * d / base)) : +b.n; if (n > 20) n = Math.round(n / 5) * 5; return [i, Math.min(n, d, LIMITE_VEZES)];
 }
 function rolar(P) {
   if (!vistas) { try { vistas = JSON.parse(localStorage.getItem(DADO)); } catch { /* segue */ } if (!Array.isArray(vistas)) vistas = []; }
@@ -131,7 +136,7 @@ function rolar(P) {
 const FACES = [[5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6, 7, 9]];
 const face = n => svg('svg', { viewBox: '0 0 48 48', 'aria-hidden': 'true' }, svg('rect', { x: '4', y: '4', width: '40', height: '40', rx: '11' }), ...FACES[n].map(c => svg('circle', { cx: String(13 + (c - 1) % 3 * 11), cy: String(13 + Math.floor((c - 1) / 3) * 11), r: '3.8' })));
 function janelaNova(id) {
-  const m = id && metas().find(x => x.id === id), P = prazos(); if (m && hoje() <= m.f) P.unshift([m.f === SEM_PRAZO ? 'sem prazo, como está' : `até ${diaMes(m.f)}`, m.i, m.f, 'Como está']);
+  const m = id && metas().find(x => x.id === id), P = prazos(); if (m && m.f !== SEM_PRAZO && hoje() <= m.f) P.unshift([`até ${diaMes(m.f)}`, m.i, m.f, 'Como está']);
   const campo = (i, rotulo, dica, v, max, mais) => el('input', { id: i, 'aria-label': rotulo, placeholder: dica, maxlength: String(max), autocomplete: 'off', autocapitalize: 'none', value: v || '', ...mais }), num = { inputmode: 'numeric' };
   const quando = el('select', { id: 'm-prazo', 'aria-label': 'Prazo' }, [...new Set(P.map(x => x[3]))].map(g => el('optgroup', { label: g }, P.map(([t, , , q], i) => q === g && el('option', { value: String(i) }, t)))));
   const errata = el('p.nota', { role: 'status', hidden: true }), vale = ruim => d => { const t = ruim(d); if (t) texto(errata, t); mostrar(errata, !!t); return !t; };

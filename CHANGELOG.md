@@ -1,5 +1,11 @@
 # Mudanças
 
+## 3.3.0
+- Até três desafios ao mesmo tempo: "Somar outro desafio", em Combinado. Uma laranja por vez na tela; deslize para o lado ou toque no nome para ver a outra.
+- Um ponto no nome mostra em qual desafio falta marcar hoje. Dá para tirar um desafio sem mexer nos outros.
+- Toda meta tem prazo: a opção "sem prazo" saiu da lista e do dado. Meta antiga sem prazo continua, e pede um.
+- Os desafios a mais moram nos campos das metas: a regra do banco não muda.
+
 ## 3.2.0
 - A laranja grande da primeira versão voltou ao desafio: um gomo por dia, de 3 a 28, e toque no gomo para abrir o dia. O caixote fica só nas metas.
 - Meta sem prazo parada há duas semanas sobe na lista e acende um ponto na aba. Meta vencida pergunta: mais prazo ou guardar.
