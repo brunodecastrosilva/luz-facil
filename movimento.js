@@ -83,7 +83,7 @@ function vestir(v, n) {
   for (const a of [...v.attributes]) if (!n.hasAttribute(a.name)) v.removeAttribute(a.name);
   for (const a of n.attributes) if (v.getAttribute(a.name) !== a.value) v.setAttribute(a.name, a.value);
   for (const t of Object.keys({ ...v._on, ...n._on })) ouvir(v, t, (n._on || {})[t]);
-  if ('disabled' in v) v.disabled = n.disabled;
+  if ('disabled' in v) v.disabled = n.disabled; if (v.type === 'range' && v.value !== n.value) v.value = n.value;
   const a = vivos(v), b = [...n.childNodes];
   if (temTexto(a) || temTexto(b)) { if (cru(a) !== cru(b)) { const f = () => { for (const x of a) x.remove(); v.append(...b); }; if (n.dataset.seco != null) f(); else trocar(v, f); } return; }
   casar(v, b);

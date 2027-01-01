@@ -15,7 +15,7 @@ const DESAFIOS = {
   casa: { t: 'arrumando a casa', r: '15 minutos por dia', q: 'arrumou a casa', sim: 'Arrumei', v: 'Bateu preguiça de arrumar', em: 'Bateu preguiça de arrumar em', pede: 'bateu preguiça de arrumar a casa hoje', dica: 'Antes de desistir: uma música, um canto da casa.', f: FAZER },
   outro: { t: 'outro desafio', r: '', q: 'cumpriu o desafio', sim: 'Cumpri', v: 'Preciso de uma força', em: 'Precisa de uma força:', pede: 'preciso de uma força no nosso desafio', dica: 'Antes de desistir: espere dez minutos e lembre do prêmio.', f: EVITAR },
 };
-/* cada dia é uma laranja */
+/* cada dia é um gomo */
 const PERIODOS = { 3: '3 dias', 5: '5 dias', 7: '7 dias', 14: '2 semanas', 21: '3 semanas', 28: '4 semanas' };
 
 /* Açúcar por porção, em gramas. 1, 2, 4 e 5: rótulos lidos em 30/12/2026 (Open Food Facts e fabricante). 3: rótulo, 2,2 g por

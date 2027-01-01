@@ -1,5 +1,12 @@
 # Mudanças
 
+## 3.2.0
+- A laranja grande da primeira versão voltou ao desafio: um gomo por dia, de 3 a 28, e toque no gomo para abrir o dia. O caixote fica só nas metas.
+- Meta sem prazo parada há duas semanas sobe na lista e acende um ponto na aba. Meta vencida pergunta: mais prazo ou guardar.
+- O dado sorteia todos os prazos da lista e ajusta a quantidade ao tempo.
+- O começo do desafio abre direto o calendário, para qualquer data futura, e avisa na hora se o dia já passou.
+- A janela não abre mais com um botão marcado: sumiu a moldura branca em "Rever".
+
 ## 3.1.0
 - Lançar um dia que não serve agora explica o motivo na hora, com o ano. À meia-noite a tela se atualiza sozinha.
 - A meta cumprida comemora, sai de cena e fica em "Ver as metas cumpridas". Não aceita mais lançamento além do combinado.
