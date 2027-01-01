@@ -1,5 +1,10 @@
 # Mudanças
 
+## 3.1.0
+- Lançar um dia que não serve agora explica o motivo na hora, com o ano. À meia-noite a tela se atualiza sozinha.
+- A meta cumprida comemora, sai de cena e fica em "Ver as metas cumpridas". Não aceita mais lançamento além do combinado.
+- Prazos ampliados: semanas, meses, semestres, anos, datas especiais, datas à mão e sem prazo.
+
 ## 3.0.0
 - Tudo se move, sem saltos: o que entra cresce, o que sai encolhe até sumir e o que fica desliza para o lugar.
 - As telas trocam em cascata, as janelas nascem de onde o dedo tocou, e as frases se rearrumam palavra por palavra.

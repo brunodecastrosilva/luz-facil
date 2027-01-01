@@ -27,9 +27,10 @@ function metas() {
 const nota = (l, x) => { const n = (est['m' + l] || {}).n || {}, v = n[x.id] || n[x.j]; return v ? v.v : 0; };
 function anotar(k, id, v) { const c = 'm' + est.lado, m = limparMetas(est[c]); m[k][id] = { ...v, t: Math.max(APP.agora(), ((juntarMetas(est.ma, est.mb)[k][id] || {}).t || 0) + 1) }; for (const q of ['r', 'i']) for (const r in m[q]) if ((m.g[m[q][r].g] || {}).x) delete m[q][r]; est[c] = m; sujar(c); }
 
+const SEM_PRAZO = '9999-12-31';
 const diaMes = s => data(s).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' }) + (s.slice(0, 4) === hoje().slice(0, 4) ? '' : ' de ' + s.slice(0, 4));
 function prazo(m) {
-  const h = hoje(); if (m.feitos.length >= m.n) return 'Meta cumprida. Essa é de vocês.';
+  const h = hoje(); if (m.feitos.length >= m.n) return 'Meta cumprida. Essa é de vocês.'; if (m.f === SEM_PRAZO && h >= m.i) return 'Sem prazo.';
   return h < m.i ? (h === mais(m.i, -1) ? 'Começa amanhã.' : `Começa em ${diaMes(m.i)}.`) : h > m.f ? `O prazo acabou em ${diaMes(m.f)}.` : `Até ${diaMes(m.f)}.`;
 }
 /* os prêmios combinados: o do meio e o do fim; u guarda os que o casal já aproveitou (1 = meio, 2 = fim) */
@@ -48,27 +49,56 @@ function frutas(m) {
   c.style.setProperty('--col', m.n <= 12 ? 6 : m.n <= 28 ? 7 : 10); return c;
 }
 function cartaoMeta(m) {
-  const h = hoje(), D = emDobro(m), pode = h >= m.i, falta = premios(m).find(p => !p.ganho);
+  const h = hoje(), D = emDobro(m), pode = h >= m.i && !cumprida(m), falta = premios(m).find(p => !p.ganho);
   return el('article.meta', { 'data-k': 'cartao' + m.id }, el('header', {}, el('h2', {}, maiuscula(m.s)), el('p.conta', {}, el('b', {}, String(m.feitos.length)), ` de ${m.n}`)), frutas(m), el('p.sub', {}, prazo(m) + (falta ? ` Na ${falta.em}ª vez, ${falta.t}.` : '')),
-    premios(m).filter(p => p.ganho && !p.usado).map(p => el('div.faixa', { 'data-k': 'premio' + p.b + m.id }, el('p', {}, el('b', {}, `Prêmio da ${p.em}ª vez: `), `${p.t}. É de vocês.`), el('button.leve', { type: 'button', 'data-k': 'usei' + p.b + m.id, onclick: () => anotar('g', m.id, { ...metaPura(m), u: m.u | p.b }) }, 'Já aproveitamos'))),
+    premiosGanhos(m, p => `Prêmio da ${p.em}ª vez: `),
     D && el('div.faixa', { 'data-k': 'dobro' + m.id }, el('p', {}, `Vocês dois lançaram em ${diaMes(D[0].d)}. Foi a mesma vez?`), el('div.fichas', {},
       el('button', { type: 'button', 'data-k': 'mesma' + m.id, onclick: () => { const [x, y] = D, p = x.p || y.p ? { p: x.p || y.p } : {}; if (y.s && x.s !== y.s) anotar('r', x.id, { ...so(x), ...p, s: (x.s ? x.s + ' / ' : '') + y.s, o: 1, j: y.id }); else anotar('r', x.id, { ...so(x), ...p, o: 1, j: y.id }); anotar('r', y.id, { x: 1 }); } }, 'Foi, conte uma'), el('button', { type: 'button', 'data-k': 'duas' + m.id, onclick: () => anotar('r', D[1].id, { ...so(D[1]), o: 1 }) }, 'Foram duas'))),
     !acabou(m) && proxima(m),
-    el('div.par', {}, pode && el('button.fiz', { type: 'button', 'data-k': 'fiz' + m.id, onclick: () => janelaLancar(m.id) }, 'Fizemos'), !acabou(m) && el('button', { type: 'button', 'data-k': 'vez' + m.id, onclick: () => { verPote = m.id; pintar(); scrollTo(0, 0); } }, vez(m) === est.lado ? 'Sua vez de escolher' : `Vez de ${nome(vez(m))}`)),
+    !cumprida(m) && el('div.par', {}, pode && el('button.fiz', { type: 'button', 'data-k': 'fiz' + m.id, onclick: () => janelaLancar(m.id) }, 'Fizemos'), !acabou(m) && el('button', { type: 'button', 'data-k': 'vez' + m.id, onclick: () => { verPote = m.id; pintar(); scrollTo(0, 0); } }, vez(m) === est.lado ? 'Sua vez de escolher' : `Vez de ${nome(vez(m))}`)),
     el('button.leve', { type: 'button', 'data-k': 'ver' + m.id, onclick: () => janelaMeta(m.id) }, m.feitos.length ? (acabou(m) ? 'Ver a retrospectiva' : 'Ver as lembranças') : 'Mudar a meta'));
+}
+const premiosGanhos = (m, rotulo) => premios(m).filter(p => p.ganho && !p.usado).map(p => el('div.faixa', { 'data-k': 'premio' + p.b + m.id }, el('p', {}, el('b', {}, rotulo(p)), `${p.t}. É de vocês.`), el('button.leve', { type: 'button', 'data-k': 'usei' + p.b + m.id, onclick: () => anotar('g', m.id, { ...metaPura(m), u: m.u | p.b }) }, 'Já aproveitamos')));
+const cumprida = m => m.feitos.length >= m.n;
+/* a meta cumprida fica mais um pouco, de caixote cheio, e sai de cena sozinha; a dúvida de lançamento em dobro segura a saída */
+const emCena = new Set(), despedida = {}, TCHAU = 3200;
+function naTela(m) {
+  if (!cumprida(m) || emDobro(m)) { emCena.add(m.id); delete despedida[m.id]; return true; }
+  if (!emCena.has(m.id)) return false;
+  if (!despedida[m.id]) { despedida[m.id] = Date.now() + TCHAU; setTimeout(pintar, TCHAU + 30); }
+  if (Date.now() < despedida[m.id]) return true; emCena.delete(m.id); delete despedida[m.id]; return false;
+}
+function janelaCumpridas() {
+  const l = metas().filter(cumprida).sort((a, b) => a.feitos[a.feitos.length - 1].d < b.feitos[b.feitos.length - 1].d ? 1 : -1);
+  const d = janela('Metas cumpridas', el('ul.lembrancas', {}, l.map(m => el('li', { 'data-k': 'c' + m.id }, el('header', {}, el('div', {}, el('b', {}, maiuscula(m.s)), el('span.nota', {}, `${m.feitos.length === 1 ? '1 vez' : m.feitos.length + ' vezes'}. A última foi em ${diaMes(m.feitos[m.feitos.length - 1].d)}.`)),
+    el('button.leve', { type: 'button', 'aria-label': `Rever, ${m.s}`, onclick: () => { d.close(); janelaMeta(m.id); } }, 'Rever'))))));
 }
 const acabou = m => m.feitos.length >= m.n || hoje() > m.f;
 const so = r => { const { id, ...v } = r; return v; };
 function telaMetas() {
-  const l = metas();
-  return [el('div.metas', {}, topo('Metas de vocês'), !l.length && el('p.sub', {}, 'Uma meta é dos dois: um contador só, e qualquer um lança. Ela não some quando o desafio muda.'),
-    el('div.grade', {}, l.map(cartaoMeta)), el(l.length ? 'button.medio' : 'button.forte', { type: 'button', 'data-k': 'nova', onclick: () => janelaNova() }, 'Nova meta')), abas('metas')];
+  const todas = metas(), l = todas.filter(naTela), fora = todas.filter(m => !l.includes(m));
+  return [el('div.metas', {}, topo('Metas de vocês'), !todas.length && el('p.sub', {}, 'Uma meta é dos dois: um contador só, e qualquer um lança. Ela não some quando o desafio muda.'),
+    !l.length && fora.length > 0 && el('p.sub', { 'data-k': 'todas' }, 'Tudo cumprido por aqui. Qual é a próxima?'), fora.map(m => premiosGanhos(m, () => `Prêmio de “${m.s}”: `)).flat(),
+    el('div.grade', {}, l.map(cartaoMeta)), el(l.length ? 'button.medio' : 'button.forte', { type: 'button', 'data-k': 'nova', onclick: () => janelaNova() }, 'Nova meta'),
+    fora.length > 0 && el('button.leve', { type: 'button', 'data-k': 'cumpridas', onclick: janelaCumpridas }, fora.length === 1 ? 'Ver a meta cumprida' : `Ver as ${fora.length} metas cumpridas`)), abas('metas')];
 }
 /* ---------- janelas ---------- */
-/* só entra prazo que ainda dá para viver: ano com menos de um mês e mês com menos de uma semana ficam de fora */
+/* cada prazo é [nome, começo, fim, grupo, datas à mão]. Só entra o que ainda dá para viver, e o que já começou (o ano, o mês)
+   vale desde o primeiro dia, para caber o que vocês já fizeram */
+const maisMeses = (s, n) => { const d = data(s), dia = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(dia, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return iso(d); };
 const prazos = () => {
-  const h = hoje(), a = +h.slice(0, 4), fimAno = a + '-12-31', fimMes = iso(new Date(a, +h.slice(5, 7), 0, 12));
-  return [mais(h, 30) <= fimAno && ['em ' + a, h, fimAno], ['em ' + (a + 1), a + 1 + '-01-01', a + 1 + '-12-31'], mais(h, 6) <= fimMes && ['neste mês', h, fimMes], ['em 3 meses', h, mais(h, 90)], ['em 6 meses', h, mais(h, 181)], ['em 1 ano', h, mais(h, 364)]].filter(Boolean);
+  const h = hoje(), a = +h.slice(0, 4), me = +h.slice(5, 7), fimMes = (x, y) => iso(new Date(x, y, 0, 12)), r = [], dois = n => String(n).padStart(2, '0');
+  const por = (g, t, i, f, folga = 0) => { if (mais(h, folga) <= f) r.push([t, i, f, g]); };
+  const C = 'No calendário', H = 'A partir de hoje', D = 'Até um dia especial', M = 'Em um mês', J = 'Do jeito de vocês', seg = mais(h, -((data(h).getDay() + 6) % 7));
+  por(C, 'em ' + a, a + '-01-01', a + '-12-31', 30); por(C, 'em ' + (a + 1), a + 1 + '-01-01', a + 1 + '-12-31');
+  por(C, 'nesta semana', seg, mais(seg, 6), 2); por(C, 'na semana que vem', mais(seg, 7), mais(seg, 13)); por(C, 'neste mês', h.slice(0, 8) + '01', fimMes(a, me), 6);
+  por(C, 'neste semestre', a + (me < 7 ? '-01-01' : '-07-01'), a + (me < 7 ? '-06-30' : '-12-31'), 30); por(C, 'no próximo semestre', me < 7 ? a + '-07-01' : a + 1 + '-01-01', me < 7 ? a + '-12-31' : a + 1 + '-06-30');
+  for (const n of [1, 2, 3]) por(H, n === 1 ? 'em 1 semana' : `em ${n} semanas`, h, mais(h, n * 7 - 1));
+  for (const n of [1, 2, 3, 4, 5, 6, 9]) por(H, n === 1 ? 'em 1 mês' : `em ${n} meses`, h, mais(maisMeses(h, n), -1));
+  for (const n of [1, 2, 3, 5]) por(H, n === 1 ? 'em 1 ano' : `em ${n} anos`, h, mais(maisMeses(h, n * 12), -1));
+  for (const [t, d] of [['o Dia dos Namorados', '-06-12'], ['o Natal', '-12-25']]) por(D, 'até ' + t, h, (mais(h, 7) <= a + d ? a : a + 1) + d);
+  for (let k = 1; k <= 11; k++) { const y = a + Math.floor((me - 1 + k) / 12), x = (me - 1 + k) % 12 + 1, i = `${y}-${dois(x)}-01`; por(M, 'em ' + data(i).toLocaleDateString('pt-BR', { month: 'long' }) + (y === a ? '' : ' de ' + y), i, fimMes(y, x)); }
+  r.push(['até uma data', h, '', J, 'f'], ['entre duas datas', '', '', J, 'if'], ['sem prazo', h, SEM_PRAZO, J]); return r;
 };
 /* o dado: não repete até o banco acabar, pula o que já é meta e só sorteia prazo que existe hoje */
 let vistas = null; const DADO = 'laranja-dado', acaso = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
@@ -82,31 +112,37 @@ function rolar(P) {
 const FACES = [[5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6, 7, 9]];
 const face = n => svg('svg', { viewBox: '0 0 48 48', 'aria-hidden': 'true' }, svg('rect', { x: '4', y: '4', width: '40', height: '40', rx: '11' }), ...FACES[n].map(c => svg('circle', { cx: String(13 + (c - 1) % 3 * 11), cy: String(13 + Math.floor((c - 1) / 3) * 11), r: '3.8' })));
 function janelaNova(id) {
-  const m = id && metas().find(x => x.id === id), P = prazos(); if (m) P.unshift([`até ${diaMes(m.f)}`, m.i, m.f]);
+  const m = id && metas().find(x => x.id === id), P = prazos(); if (m) P.unshift([m.f === SEM_PRAZO ? 'sem prazo, como está' : `até ${diaMes(m.f)}`, m.i, m.f, 'Como está']);
   const campo = (i, rotulo, dica, v, max, mais) => el('input', { id: i, 'aria-label': rotulo, placeholder: dica, maxlength: String(max), autocomplete: 'off', autocapitalize: 'none', value: v || '', ...mais }), num = { inputmode: 'numeric' };
-  const quando = el('select', { id: 'm-prazo', 'aria-label': 'Prazo' }, P.map(([t], i) => el('option', { value: String(i) }, t)));
+  const quando = el('select', { id: 'm-prazo', 'aria-label': 'Prazo' }, [...new Set(P.map(x => x[3]))].map(g => el('optgroup', { label: g }, P.map(([t, , , q], i) => q === g && el('option', { value: String(i) }, t)))));
+  const de = el('input', { type: 'date', id: 'm-de', 'aria-label': 'Começo', value: hoje() }), ate = el('input', { type: 'date', id: 'm-ate', 'aria-label': 'Fim', value: mais(maisMeses(hoje(), 1), -1) }), linhaDe = el('p', { hidden: true }, 'Começa em ', de), linhaAte = el('p', { hidden: true }, 'Acaba em ', ate);
+  const datas = () => { const k = P[+quando.value][4] || ''; mostrar(linhaDe, k.includes('i')); mostrar(linhaAte, k.includes('f')); }; quando.addEventListener('change', datas);
   const oque = campo('m-oque', 'A meta', 'ir ao cinema', m && m.s, 50), vezes = campo('m-vezes', 'Quantas vezes', '12', m && String(m.n), 3, { ...num, oninput: () => meiar() });
   const meio = campo('m-meio', 'Prêmio do meio do caminho', 'uma pizza no sofá', m && m.pm, 50), fim = campo('m-fim', 'Prêmio do fim', 'uma viagem curta', m && m.pf, 50);
   let mexeu = !!(m && m.k); const qual = campo('m-k', 'Em qual vez vem o prêmio do meio', '6', m && m.k && String(m.k), 3, { ...num, oninput: () => { mexeu = true; } });
   const linhaMeio = el('p', {}, 'Na vez ', qual, ', ', meio), meiar = () => { const n = +vezes.value || 12; if (!mexeu) qual.value = n > 1 ? Math.ceil(n / 2) : ''; mostrar(linhaMeio, n > 1); texto(palavra, n === 1 ? 'vez' : 'vezes'); medir(qual); };
   const premio = el('div.premios', { hidden: !(m && (m.pm || m.pf)) }, linhaMeio, el('p', {}, 'No fim, ', fim)), abrir = el('button.leve', { type: 'button', hidden: !premio.hidden, onclick: () => { mostrar(premio, true); mostrar(abrir, false); meio.focus({ preventScroll: true }); } }, 'Combinar um prêmio');
   const palavra = el('span', {}, 'vezes'), campos = [oque, vezes, quando, qual, meio, fim], ler = () => [campos.map(c => c.value), mexeu], leitor = el('span.so-leitor', { role: 'status' });
-  const por = ([v, x]) => { campos.forEach((c, i) => { c.value = v[i]; medir(c); }); mexeu = x; meiar(); };
+  const por = ([v, x]) => { campos.forEach((c, i) => { c.value = v[i]; medir(c); }); mexeu = x; meiar(); datas(); };
   /* o que estava escrito encolhe, a frase se rearruma e o novo cresce, um campo depois do outro */
   const preencher = f => { const c = campos.filter(x => x.offsetWidth), g = c.map(x => [x, x.value, fantasma(x)]), l = [...new Set(c.map(x => x.closest('p')))]; const ir = i => i < l.length ? deslizar(l[i], () => ir(i + 1), c) : f(); ir(0);
     let k = 0; for (const [x, v, z] of g) if (x.value !== v) { z.soltar(); mover(x, [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, offset: .4 }, { opacity: 1, transform: 'none' }], { ms: 520, curva: MOLA, espera: 60 + 70 * k++ }); } };
   let antes = null, lado = 4, doDado = {}; const desfazer = el('button.leve', { type: 'button', hidden: true, onclick: () => { preencher(() => por(antes)); mostrar(desfazer, false); dado.focus({ preventScroll: true }); } }, 'Desfazer');
   const dado = !m && el('button.dado', { type: 'button', 'aria-label': 'Sortear uma sugestão', onclick: () => {
     antes = ler(); const b = rolar(P), outra = (c, l) => { if (!visivel(premio) || (c.value.trim() && c.value !== doDado[c.id])) return; const o = l.filter(x => x !== c.value); c.value = doDado[c.id] = o[acaso(o.length)]; medir(c); };
-    preencher(() => { oque.value = b.s; vezes.value = b.n; quando.value = String(prazoDe(P, b.p)); mexeu = false; [oque, vezes, quando].forEach(medir); meiar(); outra(meio, PREMIOS.meio); outra(fim, PREMIOS.fim); });
+    preencher(() => { oque.value = b.s; vezes.value = b.n; quando.value = String(prazoDe(P, b.p)); mexeu = false; [oque, vezes, quando].forEach(medir); meiar(); datas(); outra(meio, PREMIOS.meio); outra(fim, PREMIOS.fim); });
     mostrar(desfazer, true); lado = (lado + 1 + acaso(5)) % 6; const nova = lado; mover(dado, [{ transform: 'none' }, { transform: 'translateY(-34px) rotate(210deg) scale(1.12)', offset: .4 }, { transform: 'translateY(0) rotate(360deg) scale(1.08,.86)', offset: .78 }, { transform: 'rotate(360deg)' }], { ms: 560, curva: 'ease-in-out' }); setTimeout(() => dado.replaceChildren(face(nova)), POUCO.matches ? 0 : 150); leitor.textContent = `${b.s}, ${b.n} vezes, ${P[+quando.value][0]}`;
   } }, face(lado));
   const d = janela(m ? 'Mudar a meta' : 'Nova meta', encaixar(el('form.frase', { novalidate: true, onsubmit: e => {
     e.preventDefault(); const s = oque.value.trim(), n = /^\d+$/.test(vezes.value.trim()) ? +vezes.value : 0;
     if (!s) { avisar('Falta dizer qual é a meta.'); oque.focus(); return; } if (n < 1 || n > LIMITE_VEZES) { avisar(`Quantas vezes? Use um número de 1 a ${LIMITE_VEZES}.`); vezes.focus(); return; }
     const pm = n > 1 ? meio.value.trim() : '', k = n > 1 ? Math.round(+qual.value) || 0 : 0; if (pm && (k < 1 || k >= n)) { avisar(`O prêmio do meio vem entre a 1ª e a ${n - 1}ª vez.`); qual.focus(); return; }
-    const [, i, f] = P[+quando.value]; d.close(); anotar('g', id || novoId(), { s, n, i, f, k: pm ? k : 0, pm, pf: fim.value.trim(), u: m ? m.u : 0, w: m ? m.w : 0 }); avisar(m ? 'Meta mudada para os dois.' : 'Meta criada para os dois.');
-  } }, el('p', {}, 'A gente vai ', oque, ' ', vezes, ' ', palavra, ' ', quando), premio,
+    let [, i, f, , k4 = ''] = P[+quando.value]; if (k4.includes('i')) i = de.value; if (k4.includes('f')) f = ate.value;
+    if (!DATA.test(i)) { avisar('Falta o dia em que a meta começa.'); de.focus(); return; } if (!DATA.test(f)) { avisar('Falta o dia em que a meta acaba.'); ate.focus(); return; }
+    if (f < hoje() && k4) { avisar(`${maiuscula(diaMes(f))} já passou. Escolha um fim de hoje em diante.`); ate.focus(); return; } if (i > f) { avisar('O começo ficou depois do fim. Troque uma das datas.'); de.focus(); return; }
+    if (m && m.feitos.length && m.feitos[0].d < i) i = m.feitos[0].d;
+    d.close(); anotar('g', id || novoId(), { s, n, i, f, k: pm ? k : 0, pm, pf: fim.value.trim(), u: m ? m.u : 0, w: m ? m.w : 0 }); avisar(m ? 'Meta mudada para os dois.' : 'Meta criada para os dois.');
+  } }, el('p', {}, 'A gente vai ', oque, ' ', vezes, ' ', palavra, ' ', quando), linhaDe, linhaAte, premio,
     el('div.acoes', {}, abrir, desfazer), el('div.lancardado', {}, dado, el('button.forte', { type: 'submit' }, m ? 'Salvar' : 'Criar a meta')), leitor)));
   meiar();
 }
@@ -115,12 +151,18 @@ function janelaLancar(id) {
   const m = metas().find(x => x.id === id); if (!m) return; const ideia = pote(m).escolhida, h = hoje(), teto = h < m.f ? h : m.f, o = outro(est.lado);
   const dia = el('input', { type: 'date', id: 'l-dia', value: teto, min: m.i, max: teto }), frase = el('input', { id: 'l-frase', placeholder: 'o que vocês viram, onde foi, quem riu mais', maxlength: '60', autocomplete: 'off', value: ideia ? ideia.s : '' }), aviso = el('p.nota', { role: 'status', hidden: true }), bt = el('button.forte', { type: 'submit' }, 'Lançar');
   let ciente = '', minha = 0; const tira = el('div'), notar = () => casar(tira, [botoesNota(minha, v => { minha = v; notar(); })]); notar(); const igual = () => { const n = metas().find(x => x.id === id); return n && n.feitos.find(r => r.d === dia.value); };
-  dia.addEventListener('change', () => { ciente = ''; mostrar(aviso, false); texto(bt, 'Lançar'); });
+  /* o calendário do iPhone deixa escolher qualquer dia: a janela explica na hora por que um dia não serve */
+  const porque = () => {
+    const v = dia.value, so1 = m.i === teto; if (!DATA.test(v)) return 'Escolha o dia em que foi.';
+    if (v > h) return `${maiuscula(diaMes(v))} ainda não chegou. ${h > m.f ? `Escolha um dia até ${diaMes(m.f)}.` : so1 ? 'Por enquanto, só dá para lançar hoje.' : 'Escolha hoje ou um dia que já passou.'}`;
+    return v < m.i ? `A meta começou em ${diaMes(m.i)}. Escolha um dia a partir daí.` : v > m.f ? `O prazo acabou em ${diaMes(m.f)}. Escolha um dia até lá.` : '';
+  };
+  dia.addEventListener('change', () => { ciente = ''; const p = porque(); if (p) texto(aviso, p); mostrar(aviso, !!p); texto(bt, 'Lançar'); });
   const d = janela(maiuscula(m.s), el('form.lancar', { novalidate: true, onsubmit: e => {
-    e.preventDefault(); if (!DATA.test(dia.value) || dia.value < m.i || dia.value > teto) { avisar(`Escolha um dia entre ${diaMes(m.i)} e ${diaMes(teto)}.`); return; }
+    e.preventDefault(); const p0 = porque(); if (p0) { texto(aviso, p0); mostrar(aviso, true); return; } const ag = metas().find(x => x.id === id); if (!ag || cumprida(ag)) { d.close(); avisar(ag ? 'Essa meta já foi cumprida.' : 'Essa meta foi apagada.'); return; }
     const ja = igual(); if (ja && ciente !== dia.value) { ciente = dia.value; texto(aviso, `${ja.l === est.lado ? 'Você' : nome(o)} já lançou em ${diaMes(ja.d)}${ja.s ? `: “${ja.s}”` : ''}. Se foi outra vez, lance mesmo assim.`); mostrar(aviso, true); texto(bt, 'Foi outra, lançar'); return; }
     const rid = novoId(); d.close(); anotar('r', rid, { g: id, d: dia.value, l: est.lado, s: frase.value.trim(), ...(ideia && frase.value.toLowerCase().includes(ideia.s.toLowerCase()) ? { p: ideia.id } : {}), ...(ja ? { o: 1 } : {}) }); if (minha) anotar('n', rid, { v: minha }); const n = metas().find(x => x.id === id), g = premios(n).find(p => p.em === n.feitos.length); avisar(g ? `${n.feitos.length} de ${n.n}. Prêmio: ${g.t}!` : n.feitos.length === n.n ? 'Meta cumprida!' : `${n.feitos.length} de ${n.n}.`);
-  } }, el('label', {}, 'Quando foi', dia), el('label', {}, 'Para lembrar depois', frase), el('div', {}, el('p.rot', {}, 'Sua nota'), tira), aviso, bt));
+  } }, el('label', {}, 'Quando foi', dia), aviso, el('label', {}, 'Para lembrar depois', frase), el('div', {}, el('p.rot', {}, 'Sua nota'), tira), bt));
 }
 function janelaMeta(id) {
   const m = metas().find(x => x.id === id); if (!m) return;
@@ -140,6 +182,6 @@ function janelaMeta(id) {
 function retrospectiva(m) {
   const f = m.feitos, conta = l => f.filter(r => r.l === l).length, soma = r => nota('a', r) + nota('b', r), dadas = f.filter(r => nota('a', r) && nota('b', r)), melhor = dadas.reduce((x, r) => !x || soma(r) > soma(x) ? r : x, null), brigou = dadas.reduce((x, r) => { const k = r => Math.abs(nota('a', r) - nota('b', r)); return k(r) >= 2 && (!x || k(r) > k(x)) ? r : x; }, null);
   const cita = r => `${r.s ? `“${r.s}”, em ` : 'o dia '}${diaMes(r.d)}`;
-  return el('div.retro', {}, el('p', {}, el('b', {}, `${f.length} de ${m.n}. `), f.length > 1 ? `Da primeira, em ${diaMes(f[0].d)}, à última, em ${diaMes(f[f.length - 1].d)}.` : `Foi em ${diaMes(f[0].d)}.`),
+  return el('div.retro', {}, el('p', {}, el('b', {}, f.length > m.n ? `${f.length} vezes, e a meta era ${m.n}. ` : `${f.length} de ${m.n}. `), f.length > 1 ? `Da primeira, em ${diaMes(f[0].d)}, à última, em ${diaMes(f[f.length - 1].d)}.` : `Foi em ${diaMes(f[0].d)}.`),
     melhor && el('p', {}, `A preferida dos dois: ${cita(melhor)}.`), brigou && brigou !== melhor && el('p', {}, `A que mais dividiu vocês: ${cita(brigou)}.`), el('p', {}, `${nome('a')} lançou ${conta('a')}, ${nome('b')} lançou ${conta('b')}.`));
 }

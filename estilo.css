@@ -114,3 +114,4 @@ dialog::backdrop{background:transparent}dialog[open]{position:fixed;inset:var(--
 .dado svg{animation:none}.festa{position:fixed;inset:0;z-index:25;overflow:clip;pointer-events:none}.festa>*{position:absolute}.festa i{border-radius:50%}
 @media(min-width:860px){.grade{display:grid}}
 @media(prefers-reduced-motion:reduce){#veu,#aviso,.guia{transition:opacity .14s,visibility .14s!important}}
+.frase input[type=date]{width:9.6em;min-width:0;text-align:left}.frase input[type=date]::-webkit-date-and-time-value{text-align:left}.metas>.leve{align-self:center}

@@ -1,6 +1,6 @@
 /* Metade da Laranja · um desafio a dois, uma laranja por dia: metade de cada um. */
 'use strict';
-const VERSAO = '3.0.0', CHAVE = 'laranja.v1';
+const VERSAO = '3.1.0', CHAVE = 'laranja.v1';
 
 /* ---------- datas, sempre no fuso do aparelho ---------- */
 const APP = { agora: () => Date.now() };
@@ -100,7 +100,7 @@ function sincronizar() {
     } catch (e) { if (est.seg === seg) { conexao = e.code === 'offline' ? 'Sem internet. O que você marcar aqui sobe quando ela voltar.' : 'Não deu para falar com o outro celular agora. Está tudo guardado aqui.'; pintarConexao(); } if (!e.code) console.warn('sincronizar', e); }
   })().finally(() => { rodando = null; if (deNovo) { deNovo = false; sincronizar(); } });
 }
-function rodar() { clearInterval(relogio); relogio = setInterval(() => { if (document.visibilityState === 'visible') { sincronizar(); if (est.seg && foco && viraDia !== hoje()) { foco = ''; pintar(); } } }, 8000); }
+function rodar() { clearInterval(relogio); relogio = setInterval(() => { if (document.visibilityState === 'visible') { sincronizar(); if (est.com && viraDia !== hoje()) { foco = ''; pintar(); } } }, 8000); }
 let viraDia = '';
 function largar() { est = ZERO(); foco = ''; aba = 'desafio'; try { localStorage.removeItem(CHAVE); } catch { /* segue */ } endereco(); pintar(); }
 
@@ -197,7 +197,7 @@ let espera = false; raizApp.addEventListener('focusout', () => setTimeout(() => 
 
 /* a lacuna tem o tamanho do que está escrito nela */
 const regua = document.createElement('canvas').getContext('2d');
-const medir = e => { regua.font = `700 ${e.id === 'f-regra' ? 19 : 22}px 'Baloo 2', sans-serif`; const t = e.tagName === 'SELECT' ? (e.selectedOptions[0] || {}).textContent || '' : e.value || e.placeholder; e.style.width = Math.ceil(regua.measureText(t).width) + 12 + 'px'; };
+const medir = e => { regua.font = `700 ${e.id === 'f-regra' ? 19 : 22}px 'Baloo 2', sans-serif`; const t = e.tagName === 'SELECT' ? (e.selectedOptions[0] || {}).textContent || '' : e.value || e.placeholder; if (e.type === 'date') return; e.style.width = Math.ceil(regua.measureText(t).width) + 12 + 'px'; };
 document.fonts.load("700 22px 'Baloo 2'").then(() => { for (const e of document.querySelectorAll('.frase p input,.frase p select')) medir(e); }).catch(() => {});
 /* cada palavra vira uma peça, para poder deslizar */
 const encaixar = f => {
