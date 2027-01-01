@@ -1,6 +1,6 @@
 /* Metade da Laranja · um desafio a dois numa laranja só: cada dia é um gomo, e cada um enche a sua metade. */
 'use strict';
-const VERSAO = '3.4.0', CHAVE = 'laranja.v1';
+const VERSAO = '3.5.0', CHAVE = 'laranja.v1';
 
 /* ---------- datas, sempre no fuso do aparelho ---------- */
 const APP = { agora: () => Date.now() };
@@ -86,6 +86,8 @@ function juntar(x, y, sem) {
 }
 
 /* ---------- sincronizar ---------- */
+/* o que já foi marcado fica guardado aqui em qualquer destes casos, e sobe sozinho quando der */
+const FALHAS = { offline: 'Sem internet. Está tudo guardado aqui.', recusado: 'O banco recusou: falta publicar a regra.', cracha: 'O Google não liberou este celular.' };
 let rodando = null, deNovo = false, relogio = null;
 function sujar(...c) { for (const k of c) if (!est.sujo.includes(k)) est.sujo.push(k); guardar(); pintar(); sincronizar(); }
 function sincronizar() {
@@ -109,7 +111,7 @@ function sincronizar() {
       }
       est.criado = true; conexao = ''; guardar();
       if (JSON.stringify([est.com, est.a, est.b, est.ma, est.mb]) !== antes) pintar(); else pintarConexao();
-    } catch (e) { if (est.seg === seg) { conexao = e.code === 'offline' ? 'Sem internet. O que você marcar aqui sobe quando ela voltar.' : 'Não deu para falar com o outro celular agora. Está tudo guardado aqui.'; pintarConexao(); } if (!e.code) console.warn('sincronizar', e); }
+    } catch (e) { if (est.seg === seg) { conexao = FALHAS[e.code] || 'O outro celular não respondeu.'; pintarConexao(); } if (!e.code) console.warn('sincronizar', e); }
   })().finally(() => { rodando = null; if (deNovo) { deNovo = false; sincronizar(); } });
 }
 function rodar() { clearInterval(relogio); relogio = setInterval(() => { if (document.visibilityState === 'visible') { sincronizar(); if (est.com && viraDia !== hoje()) { foco = ''; pintar(); } } }, 8000); }
@@ -175,7 +177,7 @@ function pintarLaranja(st0, aoTocar) {
     if (antes && !st.solta && antes.chave === st.chave && par(st) > par(antes) && raiz.isConnected) { mover(raiz, [{ transform: 'none' }, { transform: 'scale(.94)', offset: .3 }, { transform: 'scale(1.06) rotate(5deg)', offset: .55 }, { transform: 'none' }], { ms: 900, curva: 'ease-in-out' }); respingar(raiz); }
   };
   /* o toque vale pelo ângulo: cada gomo responde da casca ao miolo, e um pouco além da casca */
-  if (aoTocar) raiz.addEventListener('click', e => { const q = raiz.getBoundingClientRect(), x = (e.clientX - q.left) / q.width * 400 - 200, y = (e.clientY - q.top) / q.height * 400 - 200; if (Math.hypot(x, y) > 20) aoTocar(Math.min(total, Math.floor(Math.atan2(Math.abs(x), -y) / Math.PI * total) + 1)); });
+  if (aoTocar) raiz.addEventListener('click', e => { const q = raiz.getBoundingClientRect(), L = Math.min(q.width, q.height), x = (e.clientX - q.left - q.width / 2) / L * 400, y = (e.clientY - q.top - q.height / 2) / L * 400; if (Math.hypot(x, y) > 20) aoTocar(Math.min(total, Math.floor(Math.atan2(Math.abs(x), -y) / Math.PI * total) + 1)); });
   raiz._aplicar(st0); return raiz;
 }
 /* sem desafio, é só desenho: a metade de quem convida cheia e a outra esperando */
@@ -207,6 +209,7 @@ const linhaConexao = () => conexao && el('p.conexao', { id: 'conexao', role: 'st
 const ordemDe = t => t.startsWith('desafio:') ? 1 + Math.max(0, (est.com ? desafios() : []).findIndex(d => 'desafio:' + d.id === t)) / 10 : ORDEM[t];
 let telaAtual = ''; const ORDEM = { inicio: 0, convite: 0, desafio: 1, metas: 2, pote: 3 };
 function pintar() {
+  if (palpiteVivo) { if (!palpiteVivo.d.open || !est.com || !desafios().some(x => x.id === palpiteVivo.id)) palpiteVivo = null; else palpiteVivo.pintar(); }
   const f = document.activeElement; if (f && raizApp.contains(f) && f.matches('input:not([type=range]),select') && est.com) { espera = true; return; } espera = false; viraDia = hoje();
   const tela = convite ? telaConvite() : est.com ? (aba === 'metas' ? (telaPote() || telaMetas()) : telaSemana()) : telaInicio(), t = convite ? 'convite' : !est.com ? 'inicio' : aba === 'metas' ? (verPote ? 'pote' : 'metas') : 'desafio:' + des().id;
   if (!telaAtual) { raizApp.replaceChildren(...tela); chegar(tela, 'translateY(26px) scale(.84)'); }
@@ -311,36 +314,34 @@ function fichasDesafio() {
 const verDesafio = id => { est.vendo = id; foco = ''; guardar(); pintar(); };
 function telaSemana() {
   const d = diaN(), dentro = d >= 1 && d <= dias(), n = foco ? +foco : dentro ? d : 0;
-  const titulo = d < 1 ? (d === 0 ? 'Começa amanhã' : `Faltam ${1 - d} dias`) : d > dias() ? 'Fim do desafio' : `Dia ${d} de ${dias()}`;
-  const metade = l => el('div.p-' + l, {}, el('b', {}, nome(l)), el('span', {}, n ? maiuscula(situacao(l, n)) : quanto(l)));
+  const titulo = d < 1 ? (d === 0 ? 'Começa amanhã' : `Faltam ${1 - d} dias`) : d > dias() ? 'Fim do desafio' : `Dia ${d} de ${dias()}`, outroDia = n && n !== d;
+  const metade = l => el('div.p-' + l, {}, el('b', {}, nome(l)), (n || d > 0) && el('span', {}, n && l !== est.lado && !topou() ? 'Ainda não topou' : n ? maiuscula(situacao(l, n)) : quanto(l)));
   const [acao, conversa] = n ? painelDia(n, d) : [d < 1 ? antes() : fim(), null];
-  return [el('div.palco', {}, topo(titulo, el('button.leve', { type: 'button', 'data-k': 'comb', onclick: janelaCombinado }, 'Combinado')), fichasDesafio() || el('p.qual', {}, maiuscula(oDesafio(com()))), laranjona(n), el('div.placar', {}, metade('a'), metade('b'))),
+  return [el('div.palco', {}, topo(outroDia ? `${maiuscula(semana(dataDo(n)).split('-')[0])}, dia ${n}` : titulo, el('button.leve', { type: 'button', 'data-k': 'comb', onclick: janelaCombinado }, 'Combinado')), fichasDesafio() || el('p.qual', {}, maiuscula(oDesafio(com()))), laranjona(n), el('div.placar', {}, metade('a'), metade('b'))),
     el('div.lado', {}, linhaConexao(), faixaVontade(), acao,
-      dentro && !vontadeViva(eu()) && el('button.leve', { type: 'button', 'data-k': 'vont', onclick: janelaVontade }, tipo().v), conversa), abas('desafio')];
+      conversa && el('div.pe', {}, !topou() ? el('button.leve', { type: 'button', 'data-k': 'conv', onclick: janelaConvite }, `Convidar ${nome(outro(est.lado))}`) : n === d && !vontadeViva(eu()) ? el('button.leve', { type: 'button', 'data-k': 'vont', onclick: janelaVontade }, tipo().v) : el('span'), conversa)), abas('desafio')];
 }
 const quanto = l => { const p = acertos(l); return `${contaGomos(feitos(l))}${p ? ` e ${p} ${p === 1 ? 'palpite' : 'palpites'}` : ''}`; };
 function antes() {
   const falta = !topou(), o = nome(outro(est.lado));
-  return el('section', {}, el('h2', {}, maiuscula(porExtenso(com().ini))),
-    el('p', {}, falta ? `Falta ${o} topar.` : `${o} já topou. Agora é esperar o primeiro gomo.`),
+  return el('section', {}, el('p', {}, `${maiuscula(porExtenso(com().ini))}. ${falta ? `Falta ${o} topar.` : `${o} já topou.`}`),
     falta && el('button.forte', { type: 'button', 'data-k': 'conv', onclick: janelaConvite }, 'Mandar o convite'));
 }
 function fim() {
   const t = feitos('a') + feitos('b'), max = dias() * 2;
   return el('section', {}, el('h2', {}, t === max ? 'A laranja está inteira' : `${t} de ${max} gomos cheios`),
-    el('p', {}, t === max ? `${PERIODOS[dias()][0].toUpperCase() + PERIODOS[dias()].slice(1)}, os dois. O prêmio é de vocês: ${com().premio}.` : `Faltou marcar algum dia? Toque no gomo do dia e acerte. O prêmio combinado era com a laranja inteira: ${com().premio}.`),
+    el('p', {}, t === max ? `${PERIODOS[dias()][0].toUpperCase() + PERIODOS[dias()].slice(1)}, os dois. O prêmio é de vocês: ${com().premio}.` : `Faltou marcar? Toque no gomo e acerte. O prêmio é com a laranja inteira: ${com().premio}.`),
     el('button.forte', { type: 'button', 'data-k': 'outra', onclick: () => janelaDesafio('trocar') }, 'Começar outro desafio'));
 }
 function painelDia(n, d) {
   const q = dataDo(n), ch = chaveDo(n), T0 = tipo(), o = outro(est.lado), minha = marca(est.lado, n), dele = marca(o, n), h = n === d;
-  if (n > d) return [el('section', {}, el('h2', {}, `Dia ${n}, ${semana(q)}`), el('p', {}, 'Este gomo ainda não chegou.'), passeio(n, d)), null];
+  if (n > d) return [el('section', {}, el('p', {}, 'Este gomo ainda não chegou.'), passeio(n, d)), null];
   const por = v => () => { const m = eu(); m.d = { ...m.d, [ch]: { v, t: APP.agora() } }; marquei(); };
   /* a laranja já diz quem marcou; o texto só entra quando acrescenta */
-  const fala = !topou() ? `${nome(o)} ainda não topou o convite.` : minha === 1 && dele === 1 ? 'Dia completo, os dois.' : dele === 0 ? `${nome(o)} não conseguiu. Um carinho ajuda.` : minha === 0 ? 'Acontece. O próximo gomo ainda está inteiro.' : '';
-  return [el('section', {}, !h && el('h2', {}, `${maiuscula(semana(q))}, dia ${n}`),
+  const fala = !topou() ? '' : minha === 1 && dele === 1 ? 'Dia completo, os dois.' : dele === 0 ? `${nome(o)} não conseguiu. Um carinho ajuda.` : minha === 0 ? 'Acontece. O próximo gomo ainda está inteiro.' : '';
+  return [el('section', {}, fala && el('p', {}, fala),
     el('div.par.marcar' + (minha == null ? '.falta' : ''), { role: 'group', 'aria-label': h ? `Hoje você ${T0.q}?` : `Você ${T0.q}?` }, el('button.sim', { type: 'button', 'data-k': 'sim', 'aria-pressed': String(minha === 1), onclick: por(1) }, T0.sim), el('button.nao', { type: 'button', 'data-k': 'nao', 'aria-pressed': String(minha === 0), onclick: por(0) }, h ? 'Hoje não' : 'Não consegui')), !h && passeio(n, d)),
-    el('section', {}, fala && el('p', {}, fala), !topou() && el('button.leve', { type: 'button', 'data-k': 'conv', onclick: janelaConvite }, 'Mandar o convite'),
-    blocoDoDia(n, ch, o))];
+    blocoDoDia(n, ch, o)];
 }
 /* de um dia para o outro sem mirar no gomo, que nos desafios longos fica fino */
 const passeio = (n, d) => el('div.acoes', {}, n > 1 && el('button.leve', { type: 'button', 'data-k': 'antes', onclick: () => irPara(n - 1) }, 'Dia anterior'), el('button.leve', { type: 'button', 'data-k': 'volta', onclick: () => { foco = ''; pintar(); } }, d >= 1 && d <= dias() ? 'Hoje' : 'Voltar'), n < dias() && el('button.leve', { type: 'button', 'data-k': 'depois', onclick: () => irPara(n + 1) }, 'Dia seguinte'));
@@ -348,19 +349,24 @@ const passeio = (n, d) => el('div.acoes', {}, n > 1 && el('button.leve', { type:
 /* ---------- palpite: cada cubo de açúcar vale 5 g ---------- */
 const mexendo = {};
 function cubos(g) { return el('div.cubos', { 'aria-hidden': 'true' }, [...Array(12).keys()].map(i => { const c = el('i'), v = Math.max(0, Math.min(1, (g - i * 5) / 5)); c.style.setProperty('--v', v); return c; })); }
-/* o palpite começa fechado, numa linha; abre com um toque */
-let palpiteAberto = '';
+/* na tela, o palpite é uma linha só, com o ponto em que está; ele abre numa janela, e a laranja continua grande */
+let palpiteVivo = null;
 function blocoDoDia(n, q, o) {
-  const t = deAcucar(n) ? 'Palpite do dia' : 'Vocês se conhecem?', A = acertos('a'), B = acertos('b');
-  if (!palpite(est.lado, n) && palpiteAberto !== q) return el('button.linha', { type: 'button', 'data-k': 'palpite', onclick: () => { palpiteAberto = q; pintar(); } }, el('b', {}, t), palpite(o, n) && el('span', {}, `${nome(o)} já cravou`));
-  const b = deAcucar(n) ? blocoPalpite(n, q, o) : blocoDupla(n, q, o); if (A + B) b.append(el('p.nota', {}, `Palpites certos: ${nome('a')} ${A}, ${nome('b')} ${B}.`)); return b;
+  const meu = palpite(est.lado, n), dele = palpite(o, n);
+  return el('button.dica', { type: 'button', 'data-k': 'palpite', onclick: () => janelaPalpite(n, q, o) }, el('b', {}, deAcucar(n) ? 'Palpite do dia' : 'Vocês se conhecem?'), el('span', {}, meu && dele ? 'Ver o resultado' : meu ? `Falta ${nome(o)}` : dele ? `${nome(o)} já cravou` : 'Cravar'));
 }
+function janelaPalpite(n, q, o) {
+  const id = des().id, corpo = el('div'), bloco = () => noDesafio(id, () => { const b = deAcucar(n) ? blocoPalpite(n, q, o) : blocoDupla(n, q, o), A = acertos('a'), B = acertos('b'); if (A + B) b.append(el('p.nota', {}, `Palpites certos: ${nome('a')} ${A}, ${nome('b')} ${B}.`)); return b; });
+  corpo.append(bloco()); const d = janela(deAcucar(n) ? 'Palpite do dia' : 'Vocês se conhecem?', corpo); palpiteVivo = { d, id, pintar: () => casar(corpo, [bloco()]) };
+}
+/* cravou: se o par ainda não cravou, não há o que ver, e a janela sai; se já, ela mostra o resultado */
+function cravado(o, n) { if (!palpite(o, n) && palpiteVivo) { palpiteVivo.d.close(); avisar(`Cravado. O resultado sai quando ${nome(o)} cravar.`); } }
 function blocoPalpite(n, q, o) {
-  const P = PALPITES[n - 1], pm = palpite(est.lado, n), pd = palpite(o, n), meu = pm && pm.v, dele = pd && pd.v, cab = [el('h3', {}, 'Palpite do dia'), el('p', {}, `Quanto açúcar tem em ${P.q}?`)];
+  const P = PALPITES[n - 1], pm = palpite(est.lado, n), pd = palpite(o, n), meu = pm && pm.v, dele = pd && pd.v, cab = [el('p', {}, `Quanto açúcar tem em ${P.q}?`)];
   if (meu == null) {
     const v = mexendo[q] ?? 15;
     return el('div.palpite', {}, cab, cubos(v), el('input', { type: 'range', min: '0', max: '60', step: '1', value: String(v), 'data-k': 'range', 'aria-label': 'Seu palpite em gramas', 'aria-valuetext': `${v} gramas`, oninput: e => { mexendo[q] = +e.target.value; pintar(); } }),
-      el('button.forte', { type: 'button', 'data-k': 'cravar', 'data-seco': '', onclick: () => { const m = eu(); m.p = { ...m.p, [q]: { v, t: APP.agora() } }; marquei(); } }, `Cravar ${v} g`), dele != null && el('p.nota', {}, `${nome(o)} já cravou. Você só vê depois do seu.`));
+      el('button.forte', { type: 'button', 'data-k': 'cravar', 'data-seco': '', onclick: () => { const m = eu(); m.p = { ...m.p, [q]: { v, t: APP.agora() } }; marquei(); cravado(o, n); } }, `Cravar ${v} g`), dele != null && el('p.nota', {}, `${nome(o)} já cravou. Você só vê depois do seu.`));
   }
   if (dele == null) return el('div.palpite', {}, cab, cubos(meu), el('p', {}, `Você cravou ${meu} g. A resposta aparece quando ${nome(o)} cravar também.`));
   const x = Math.abs(meu - P.g), y = Math.abs(dele - P.g);
@@ -368,10 +374,10 @@ function blocoPalpite(n, q, o) {
 }
 
 function blocoDupla(n, q, o) {
-  const [per, ...op] = dupla(n), meu = palpite(est.lado, n), dele = palpite(o, n), N = nome(o), cab = [el('h3', {}, 'Vocês se conhecem?'), el('p', {}, per)];
+  const [per, ...op] = dupla(n), meu = palpite(est.lado, n), dele = palpite(o, n), N = nome(o), cab = [el('p', {}, per)];
   if (!meu) {
     const m = mexendo[q] ||= {}, linha = (k, rotulo) => el('div', {}, el('p.nota', { id: 'r-' + k }, rotulo), el('div.par', { role: 'group', 'aria-labelledby': 'r-' + k }, op.map((t, i) => el('button', { type: 'button', 'data-k': k + i, 'aria-pressed': String(m[k] === i), onclick: () => { m[k] = i; pintar(); } }, t))));
-    return el('div.palpite', {}, cab, linha('v', 'Você prefere'), linha('c', `Seu palpite: ${N} prefere`), el('button.forte', { type: 'button', 'data-k': 'cravar', onclick: () => { if (m.v == null || m.c == null) { avisar(m.v == null ? 'Falta a sua resposta.' : `Falta o palpite sobre ${N}.`); return; } const e = eu(); e.p = { ...e.p, [q]: { v: m.v, c: m.c, t: APP.agora() } }; marquei(); } }, 'Cravar'), dele && el('p.nota', {}, `${N} já cravou. Você só vê depois do seu.`));
+    return el('div.palpite', {}, cab, linha('v', 'Você prefere'), linha('c', `Seu palpite: ${N} prefere`), el('button.forte', { type: 'button', 'data-k': 'cravar', onclick: () => { if (m.v == null || m.c == null) { avisar(m.v == null ? 'Falta a sua resposta.' : `Falta o palpite sobre ${N}.`); return; } const e = eu(); e.p = { ...e.p, [q]: { v: m.v, c: m.c, t: APP.agora() } }; marquei(); cravado(o, n); } }, 'Cravar'), dele && el('p.nota', {}, `${N} já cravou. Você só vê depois do seu.`));
   }
   if (!dele) return el('div.palpite', {}, cab, el('p', {}, `Você respondeu ${op[meu.v].toLowerCase()} e palpitou ${op[meu.c].toLowerCase()} para ${N}. O resultado aparece quando ${N} cravar também.`));
   const x = meu.c === dele.v, y = dele.c === meu.v;
@@ -385,8 +391,12 @@ function faixaVontade() {
   for (const x of desafios()) if (x.id !== aqui && vontadeViva(x[outro(est.lado)]) && !((x[est.lado].resp || {}).t > x[outro(est.lado)].vont.t)) f.push(el('div.faixa', { 'data-k': 'pede' + x.id }, el('p', {}, `${o} pediu uma força em “${oDesafio(x.com)}”.`), el('button.leve', { type: 'button', onclick: () => verDesafio(x.id) }, 'Ver')));
   if (vontadeViva(m)) f.push(el('div.faixa', {}, el('p', {}, p.resp && p.resp.t > m.vont.t ? `${o} respondeu: “${p.resp.x}”` : `Você avisou às ${hora(m.vont.t)}. Quando ${o} abrir o app, vai ver.`), el('button.leve', { type: 'button', 'data-k': 'passou', onclick: () => { eu().vont = { on: false, t: APP.agora() }; marquei(); } }, 'Já passou')));
   if (vontadeViva(p)) f.push(m.resp && m.resp.t > p.vont.t ? el('div.faixa', {}, el('p', {}, `Você mandou “${m.resp.x}” para ${o}.`)) :
-    el('div.faixa', {}, el('p', {}, `${tipo().em} ${o}, às ${hora(p.vont.t)}. Mande uma força:`), el('div.fichas', {}, tipo().f.map((t, i) => el('button', { type: 'button', 'data-k': 'forca' + i, onclick: () => { eu().resp = { x: t, t: APP.agora() }; marquei(); } }, t)))));
+    el('div.faixa.pedido', {}, el('p', {}, `${tipo().em} ${o}.`), el('button.medio', { type: 'button', 'data-k': 'forca', onclick: janelaForca }, 'Mandar força')));
   return f.length ? el('div', {}, f) : null;
+}
+
+function janelaForca() {
+  const id = des().id, d = janela(`Uma força para ${nome(outro(est.lado))}`, el('div.fichas', {}, tipo().f.map((t, i) => el('button', { type: 'button', 'data-k': 'forca' + i, onclick: () => { d.close(); noDesafio(id, () => { eu().resp = { x: t, t: APP.agora() }; marquei(); }); } }, t))));
 }
 
 /* ---------- janelas ---------- */

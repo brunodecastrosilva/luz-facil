@@ -144,3 +144,13 @@ dialog::backdrop{background:transparent}dialog[open]{position:fixed;inset:var(--
 /* na tela de início do iPhone, a hora e a bateria são brancas: a faixa do alto fica escura nos dois modos */
 [data-tema=claro] body::before{content:'';position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);z-index:30;background:var(--fundo)}
 @media(max-width:350px){.topo h1{font-size:25px}.cantos{gap:4px}}
+/* 3.5.0: no celular, o Desafio cabe na altura da tela. A laranja cresce até onde sobra e encolhe quando entra um recado */
+.pe{display:flex;align-items:center;justify-content:space-between;gap:4px 14px;border-top:1px solid var(--folha3);padding-top:8px}.pe .leve{justify-self:auto;text-align:left}.dica{display:grid;min-height:48px;padding:2px 0;border:0;background:none;text-align:right;align-content:center;line-height:1.25;margin-left:auto}.dica span{color:var(--suave);font-size:16px}
+.faixa.pedido{flex-direction:row;align-items:center;justify-content:space-between;gap:12px}.faixa.pedido>p{flex:1 1 0}.faixa.pedido>.medio{width:auto;min-height:44px;padding:4px 16px;color:#fff}
+@media(max-width:859.98px){
+.app:has(>.palco>.laranjona){min-height:100dvh;gap:12px;padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+.app>.palco:has(>.laranjona){flex:1 1 auto;display:flex;flex-direction:column}.app>.palco:has(>.laranjona)>*{flex:none}
+.palco>.laranjona{flex:1 1 0!important;min-height:min(150px,23dvh);max-height:min(100vw - 32px,440px);margin:auto 0}.laranjona>.laranja{position:absolute;inset:0;width:100%;height:100%;min-width:0;margin:0}
+.palco:has(>.laranjona)+.lado,.palco:has(>.laranjona)+.lado section{gap:10px}.palco:has(>.laranjona) .placar{margin-top:8px}.conexao{padding:6px 12px}
+}
+.quais{flex-wrap:nowrap}.quais button{flex:0 1 auto;min-width:0;display:flex;align-items:center}.quais [aria-pressed=true]{flex-shrink:0}.quais button>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.quais .ponto{flex:none}

@@ -44,7 +44,7 @@ const NUVEM = (() => {
     const headers = corpo ? { 'Content-Type': 'application/json' } : {}, c = await cracha(); if (c) headers['X-Firebase-AppCheck'] = c;
     let r; try { r = await fetch(`https://firestore.googleapis.com/v1/projects/${FB.projeto}/databases/(default)/documents/laranja/${sala}?key=${FB.chave}${query}`, { method: metodo, headers, body: corpo && JSON.stringify(corpo), cache: 'no-store' }); } catch { throw erro('offline'); }
     if (r.ok) return r.json(); if (r.status === 404) return null;
-    throw erro(r.status === 403 ? 'recusado' : 'http');
+    throw erro(r.status !== 403 ? 'http' : c ? 'recusado' : 'cracha'); /* sem o crachá do App Check o banco recusa antes de olhar a regra */
   }
   const CAMPOS = ['com', 'a', 'b', 'ma', 'mb'];
   let visto = { sala: '', ut: '', o: null };

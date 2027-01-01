@@ -1,5 +1,10 @@
 # Mudanças
 
+## 3.5.0
+- A tela do Desafio cabe inteira, sem rolagem: a laranja ocupa a altura que sobra em cada celular.
+- O palpite do dia virou uma linha e abre numa janela. O recado de quem não topou e o da conexão cabem em uma linha.
+- Quando os celulares não se falam, o app diz por quê: sem internet, regra do banco não publicada ou celular não liberado pelo Google.
+
 ## 3.4.0
 - Cores novas: a paleta Folha, com modo claro e escuro. O botão de sol/lua, no alto das telas, troca o modo com a cor se abrindo em círculo.
 - Na primeira vez, o app segue o modo do aparelho. Depois do toque, vale a escolha de cada celular.
